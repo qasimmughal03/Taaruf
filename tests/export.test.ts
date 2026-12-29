@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import ICAL from "ical.js";
-import { vcards } from "../src/export";
-import { candidate, extract } from "../src/domain";
+import { vcards } from "@taaruf/shared/export";
+import { candidate, extract } from "@taaruf/shared/domain";
 const one = () => ({
   ...candidate({
     ...extract("Name: نور Lee\nMobile: 03000000001\nFax: 02130000001 ext 42"),

@@ -5,7 +5,7 @@ import {
   numberInfo,
   duplicate,
   extract,
-} from "../src/domain";
+} from "@taaruf/shared/domain";
 it("separates identity from staff labels and never turns an employee code into a phone", () => {
   const fields = extract(
     "Cedar Technologies\nAmber Birch\nSoftware Developer\nEmployee ID\nDepartment\n12345\nTechnology\n2026",

@@ -1,0 +1,16 @@
+{
+  "name": "@taaruf/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/diagnostic-preview.ts",
+  "scripts": {
+    "diagnose": "vite preview ../web --mode diagnostics --port 4174 --strictPort"
+  },
+  "dependencies": {
+    "@taaruf/shared": "*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

@@ -7,10 +7,24 @@ Photograph visiting cards, check each crop and download selected contacts as UTF
 | If you want to… | Start here |
 | --- | --- |
 | Run the app for the first time | [Local setup](#local-setup) |
-| Trace a scan from photo to contact file | [Architecture and data boundaries](architecture.md) |
-| Pick up an open problem | [Prioritized backlog](todo.md) |
-| Claim work, test a change or hand it off | [Contributor workflow](task.md) |
+| Trace a scan from photo to contact file | [Architecture and data boundaries](docs/architecture.md) |
+| Pick up an open problem | [Prioritized backlog](docs/todo.md) |
+| Claim work, test a change or hand it off | [Contributor workflow](docs/task.md) |
 | Check which scenarios have actually passed | [Test evidence](card-workflow/EVIDENCE.md) |
+
+## Repository layout
+
+The repository uses npm workspaces with a single [lockfile](package-lock.json). Run setup and verification from the repository root. After pulling the workspace migration, run `npm ci` again to link the five local packages.
+
+| Workspace | Responsibility |
+| --- | --- |
+| [apps/web](apps/web) | React screens, scan queue, navigation and the Vite web build |
+| [apps/api](apps/api) | Optional local diagnostics receiver for phone debugging and automated tests |
+| [packages/ocr](packages/ocr) | Image preparation, OCR workers, layout analysis and model asset copying |
+| [packages/shared](packages/shared) | Contact types, validation, diagnostic data, profiles, exports and replies |
+| [packages/ui](packages/ui) | Reusable React field editor and card artwork |
+
+The [models](models), [tests](tests), [engineering checks](card-workflow) and [team docs](docs) are shared across workspaces. The browser runs OCR locally. Production hosting needs only `apps/web/dist/`.
 
 ## Scan and download
 
@@ -42,6 +56,8 @@ npm run build
 npm run preview
 ```
 
+After building, `npm run test:workspaces` checks the first scan on a cold development server and verifies that only the diagnostic preview accepts reports. This separate Chromium check uses local ports 4305–4307.
+
 `npm run test:browser` starts an isolated test preview of the existing build. `node card-workflow/run.mjs verify` builds and runs all gates including real OCR, the ten-card download, privacy checks and intercepted drafts. For a subset run `node card-workflow/run.mjs check scan`. See [measurements](card-workflow/EVIDENCE.md) and [progress](card-workflow/PROGRESS.md). Test reports and screenshots go to `output/`.
 
 For a phone preview on trusted Wi-Fi, run `npm run build` and then `npm run preview -- --host <laptop-Wi-Fi-IPv4> --port 4173` with the local address from `ipconfig`. Open the printed network link on the phone. Devices on the same network may reach the preview. Keep the laptop awake and press Ctrl+C in the server terminal to stop it. Plain HTTP can limit clipboard and file sharing.
@@ -60,7 +76,7 @@ Invoke-RestMethod -NoProxy -Uri 'http://<laptop-Wi-Fi-IPv4>:4174/__scan-report' 
 
 ## Static hosting
 
-Serve the complete `dist/` folder at an HTTPS directory URL ending in a slash. Keep `ocr/` and `assets/` beside the HTML. Serve worker JavaScript as JavaScript and the already compressed training file as binary data. Allow same-origin workers and WebAssembly. No backend, external font host, OCR provider or keys are needed. Vite bundles PP-OCRv6 Tiny and ONNX Runtime Web. Serve .mjs as JavaScript, .wasm as application/wasm and .tar unchanged. Allow about 42 MB uncompressed for a cold scan including the worker, runtime and models. On ambiguous text, the language model and tokenizer add approximately 24 MB on first use. Serve the .onnx file as binary data and the tokenizer files as JSON. A local English Tesseract.js worker is the fallback if PaddleOCR fails or a scan needs a second reading. Both engines process images locally. Device and browser caching affect subsequent loads.
+Serve the complete `apps/web/dist/` folder at an HTTPS directory URL ending in a slash. Keep `ocr/` and `assets/` beside the HTML. Serve worker JavaScript as JavaScript and the already compressed training file as binary data. Allow same-origin workers and WebAssembly. No backend, external font host, OCR provider or keys are needed. Vite bundles PP-OCRv6 Tiny and ONNX Runtime Web. Serve .mjs as JavaScript, .wasm as application/wasm and .tar unchanged. Allow about 42 MB uncompressed for a cold scan including the worker, runtime and models. On ambiguous text, the language model and tokenizer add approximately 24 MB on first use. Serve the .onnx file as binary data and the tokenizer files as JSON. A local English Tesseract.js worker is the fallback if PaddleOCR fails or a scan needs a second reading. Both engines process images locally. Device and browser caching affect subsequent loads.
 
 Run `node tests/compare.mjs` after building to repeat the separate, synthetic engine comparison. It downloads additional model files from Paddle's model host if missing and checks their hashes. No phone images are used. This command is separate from the app and release checks.
 

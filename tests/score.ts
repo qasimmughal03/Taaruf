@@ -1,4 +1,4 @@
-import type { Box } from "../src/domain";
+import type { Box } from "@taaruf/shared/domain";
 export type RecordData = {
   box: Box;
   phones: string[];

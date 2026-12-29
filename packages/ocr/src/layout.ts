@@ -1,4 +1,4 @@
-import { extract, type Fields } from "./domain";
+import { extract, type Fields } from "@taaruf/shared/domain";
 
 import { pairLines, recoverDetails, type Line } from "./discover";
 

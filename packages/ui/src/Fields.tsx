@@ -7,7 +7,7 @@ import {
   type Fields,
   type Phone,
   type Detail,
-} from "./domain";
+} from "@taaruf/shared/domain";
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 const countries = getCountries().sort((a, b) =>
   names.of(a)!.localeCompare(names.of(b)!),

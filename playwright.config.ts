@@ -18,7 +18,7 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "node node_modules/vite/bin/vite.js preview --mode test --host 127.0.0.1 --port " +
+      "node node_modules/vite/bin/vite.js preview apps/web --mode test --host 127.0.0.1 --port " +
       new URL(url).port +
       " --strictPort",
     url,

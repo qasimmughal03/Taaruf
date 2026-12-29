@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { dimensions, regions } from "../src/photos";
-import { readLayout } from "../src/layout";
+import { dimensions, regions } from "@taaruf/ocr/photos";
+import { readLayout } from "@taaruf/ocr/layout";
 
 const line = (text: string, x = 0, y = 0, width = 135) => ({
   text,

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Crop, RotateCw, RefreshCw, ZoomIn, X } from "lucide-react";
-import type { Box, Source as ImageSource } from "./domain";
-import { full } from "./photos";
+import type { Box, Source as ImageSource } from "@taaruf/shared/domain";
+import { full } from "@taaruf/ocr/photos";
 export function Picture({ blob, alt }: { blob: Blob; alt: string }) {
   const [url, setURL] = useState("");
   useEffect(() => {

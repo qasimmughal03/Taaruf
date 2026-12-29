@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { Fields, Candidate } from "./domain";
+import type { Fields, Candidate } from "@taaruf/shared/domain";
 import { Share } from "./Mine";
-import { introduction } from "./profile";
-import { link, mobiles } from "./reply";
+import { introduction } from "@taaruf/shared/profile";
+import { link, mobiles } from "@taaruf/shared/reply";
 export function Reply({
   contact,
   sender,

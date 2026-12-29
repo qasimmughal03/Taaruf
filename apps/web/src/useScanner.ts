@@ -1,8 +1,13 @@
 import { useRef, useState } from "react";
-import { blank, candidate, type Candidate, type Box } from "./domain";
-import { crop, prepare, horizontalText } from "./photos";
-import { contactScore, scannerEngine } from "./ocr";
-import { startMeasurement, type Measurement } from "./diagnostics";
+import {
+  blank,
+  candidate,
+  type Candidate,
+  type Box,
+} from "@taaruf/shared/domain";
+import { crop, prepare, horizontalText } from "@taaruf/ocr/photos";
+import { contactScore, scannerEngine } from "@taaruf/ocr";
+import { startMeasurement, type Measurement } from "@taaruf/shared/diagnostics";
 type Job = { photo: Blob; boxes: Box[]; turn: number; replace?: string };
 export function useScanner(diagnose = false) {
   const [failed, setFailed] = useState<Measurement>();

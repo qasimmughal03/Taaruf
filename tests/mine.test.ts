@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { extract, safeSite } from "../src/domain";
-import { introduction, remember, load, forget } from "../src/profile";
+import { extract, safeSite } from "@taaruf/shared/domain";
+import { introduction, remember, load, forget } from "@taaruf/shared/profile";
 it("keeps unchecked dynamic fields out of remembered profiles and introductions", () => {
   const f = {
     ...extract("Name: Example"),

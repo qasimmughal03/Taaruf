@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
-import { candidate, extract } from "../src/domain";
-import { mobiles, link } from "../src/reply";
+import { candidate, extract } from "@taaruf/shared/domain";
+import { mobiles, link } from "@taaruf/shared/reply";
 it("only addresses an explicitly selected reviewed mobile and encodes the exact text", () => {
   const c = candidate(
     extract(

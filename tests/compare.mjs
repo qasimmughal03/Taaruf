@@ -1,13 +1,8 @@
+import { copyAssets } from "@taaruf/ocr/assets";
 import { build, preview } from "vite";
 import { createCanvas } from "@napi-rs/canvas";
 import { chromium } from "@playwright/test";
-import {
-  writeFileSync,
-  copyFileSync,
-  cpSync,
-  readFileSync,
-  existsSync,
-} from "node:fs";
+import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import digests from "../models/digests.json" with { type: "json" };
 const out = "output/compare";
@@ -28,7 +23,7 @@ writeFileSync(
   out + "/index.html",
   '<script type="module" src="/entry.js"></script>',
 );
-cpSync("public/ocr", out + "/ocr", { recursive: true });
+copyAssets("models", out + "/ocr");
 // Only this explicit comparison downloads extra variants. The app has no external model requests.
 for (const [file, sha] of Object.entries(digests)) {
   const local = file.includes("_tiny_")
@@ -44,11 +39,6 @@ for (const [file, sha] of Object.entries(digests)) {
     throw Error("Unexpected model bytes for " + file);
   writeFileSync(out + "/ocr/" + file, bytes);
 }
-for (const ext of ["mjs", "wasm"])
-  copyFileSync(
-    "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep." + ext,
-    out + "/ocr/ort-wasm-simd-threaded.jsep." + ext,
-  );
 const truth = [];
 for (const badge of [true, false])
   for (let i = 0; i < 6; i++) {

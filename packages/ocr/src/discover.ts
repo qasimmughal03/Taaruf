@@ -1,4 +1,4 @@
-import type { Detail, Fields } from "./domain";
+import type { Detail, Fields } from "@taaruf/shared/domain";
 import type { Meaning } from "./semantics";
 export type Line = {
   text: string;

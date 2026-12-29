@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Activity, Send } from "lucide-react";
-import type { Candidate } from "./domain";
-import { issues, makeReport, type Measurement } from "./diagnostics";
+import type { Candidate } from "@taaruf/shared/domain";
+import { issues, makeReport, type Measurement } from "@taaruf/shared/diagnostics";
 import { Picture } from "./Source";
 
 export function Diagnostics({

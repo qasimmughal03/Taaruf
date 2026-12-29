@@ -1,6 +1,11 @@
 import { createWorker, OEM, PSM } from "tesseract.js";
-import { candidate, numberInfo, type Candidate, type Source } from "./domain";
-import type { Measurement } from "./diagnostics";
+import {
+  candidate,
+  numberInfo,
+  type Candidate,
+  type Source,
+} from "@taaruf/shared/domain";
+import type { Measurement } from "@taaruf/shared/diagnostics";
 import { readLayout } from "./layout";
 export function contactScore(card: Candidate) {
   const f = card.fields;

@@ -8,12 +8,12 @@ import {
   ChevronRight,
   Download,
 } from "lucide-react";
-import { Artwork } from "./Artwork";
-import { Editor } from "./Fields";
-import { duplicate, problems, type Candidate } from "./domain";
+import { Artwork } from "@taaruf/ui/Artwork";
+import { Editor } from "@taaruf/ui/Fields";
+import { duplicate, problems, type Candidate } from "@taaruf/shared/domain";
 import { Source } from "./Source";
 import type { Scanner } from "./useScanner";
-import { download } from "./export";
+import { download } from "@taaruf/shared/export";
 import { Diagnostics } from "./ScanReport";
 
 function PhotoText({

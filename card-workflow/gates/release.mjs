@@ -14,18 +14,18 @@ const languageAssets = {
     "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3",
 };
 for (const [file, digest] of Object.entries(languageAssets)) {
-  const bytes = readFileSync("dist/ocr/" + file);
+  const bytes = readFileSync("apps/web/dist/ocr/" + file);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), digest);
   inspect(bytes.toString("latin1"), file);
 }
 await run("node_modules/typescript/bin/tsc", "--noEmit");
 await run(
   "node_modules/eslint/bin/eslint.js",
-  "src",
+  "apps",
+  "packages",
   "tests",
   "card-workflow",
-  "vite.config.ts",
-  "diagnostic-preview.ts",
+  "vitest.config.ts",
   "playwright.config.ts",
 );
 for (const name of [
@@ -40,7 +40,7 @@ for (const name of [
   "ocr/tesseract-core-relaxedsimd-lstm.wasm.js",
   "ocr/tesseract-core-lstm.wasm.js",
 ])
-  assert(statSync("dist/" + name).size > 0);
+  assert(statSync("apps/web/dist/" + name).size > 0);
 function inspect(content, file) {
   assert(
     !/-----BEGIN .*PRIVATE KEY-----|sk-[\w-]{30,}|AKIA[A-Z0-9]{16}|AIza[\w-]{35}|ghp_\w{30,}|googletagmanager\.com|google-analytics\.com|sentry\.io|amber@example.org/i.test(
@@ -50,10 +50,10 @@ function inspect(content, file) {
   );
 }
 // Scan the compiled bytes, not accidental token prefixes in their base64 encoding.
-for (const file of readdirSync("dist", { recursive: true }).filter((f) =>
-  /\.(js|mjs|html|css|gz|wasm|tar)$/.test(f),
+for (const file of readdirSync("apps/web/dist", { recursive: true }).filter(
+  (f) => /\.(js|mjs|html|css|gz|wasm|tar)$/.test(f),
 )) {
-  const bytes = readFileSync("dist/" + file);
+  const bytes = readFileSync("apps/web/dist/" + file);
   if (file.endsWith(".tar")) {
     assert.equal(
       createHash("sha256").update(bytes).digest("hex"),

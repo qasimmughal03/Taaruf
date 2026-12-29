@@ -1,5 +1,5 @@
-import type { Box, Source } from "./domain";
-import type { Measurement } from "./diagnostics";
+import type { Box, Source } from "@taaruf/shared/domain";
+import type { Measurement } from "@taaruf/shared/diagnostics";
 export const full = { x: 0, y: 0, w: 1, h: 1 };
 function check(w: number, h: number) {
   if (!w || !h || w * h > 20000000 || Math.max(w, h) > 8500)

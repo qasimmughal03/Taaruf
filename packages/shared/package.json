@@ -1,0 +1,16 @@
+{
+  "name": "@taaruf/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./diagnostics": "./src/diagnostics.ts",
+    "./domain": "./src/domain.ts",
+    "./export": "./src/export.ts",
+    "./profile": "./src/profile.ts",
+    "./reply": "./src/reply.ts"
+  },
+  "dependencies": {
+    "libphonenumber-js": "^1.13.19"
+  }
+}

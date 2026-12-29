@@ -1,0 +1,23 @@
+{
+  "name": "@taaruf/ocr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/ocr.ts",
+    "./assets": "./src/assets.ts",
+    "./layout": "./src/layout.ts",
+    "./paddle": "./src/paddle.ts",
+    "./photos": "./src/photos.ts"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "0.3.0",
+    "@paddleocr/paddleocr-js": "^0.4.2",
+    "@techstark/opencv-js": "4.10.0-release.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "onnxruntime-web": "1.24.3",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "7.0.0",
+    "@taaruf/shared": "*"
+  }
+}

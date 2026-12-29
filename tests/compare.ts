@@ -1,6 +1,6 @@
-import { reader, contactScore } from "../src/ocr";
-import { paddle } from "../src/paddle";
-import { numberInfo } from "../src/domain";
+import { reader, contactScore } from "@taaruf/ocr";
+import { paddle } from "@taaruf/ocr/paddle";
+import { numberInfo } from "@taaruf/shared/domain";
 
 function input(crop: Blob) {
   return { photo: crop, crop, turn: 0, box: { x: 0, y: 0, w: 1, h: 1 } };

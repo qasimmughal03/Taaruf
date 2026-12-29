@@ -1,7 +1,7 @@
 import type { OcrResult } from "@paddleocr/paddleocr-js";
 import { readLayout } from "./layout";
-import { candidate, type Source } from "./domain";
-import type { Measurement } from "./diagnostics";
+import { candidate, type Source } from "@taaruf/shared/domain";
+import type { Measurement } from "@taaruf/shared/diagnostics";
 import type { Meaning } from "./semantics";
 export async function paddle(model: string, signal?: AbortSignal) {
   const base = new URL("ocr/", document.baseURI).href;

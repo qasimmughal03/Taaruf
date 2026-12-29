@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { Plugin } from "vite";
-import { issues, type makeReport } from "./src/diagnostics.ts";
+import { issues, type makeReport } from "@taaruf/shared/diagnostics";
 type Report = ReturnType<typeof makeReport>;
 const int = (n: unknown, max: number, min = 0) =>
   typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
@@ -60,7 +61,14 @@ export const diagnostics: Plugin = {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
         res.setHeader("Cache-Control", "no-store");
         res.end(
-          readFileSync("dist/index.html", "utf8").replace(
+          readFileSync(
+            resolve(
+              server.config.root,
+              server.config.build.outDir,
+              "index.html",
+            ),
+            "utf8",
+          ).replace(
             "<head>",
             '<head><meta name="taaruf-diagnostics" content="enabled">',
           ),

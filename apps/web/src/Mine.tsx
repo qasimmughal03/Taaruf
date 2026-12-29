@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Pencil, Share2, Copy } from "lucide-react";
 import { Collect } from "./Collect";
-import { Editor } from "./Fields";
-import { blank, candidate, problems, type Fields } from "./domain";
-import { forget, introduction, load, remember } from "./profile";
-import { contactFile, download } from "./export";
+import { Editor } from "@taaruf/ui/Fields";
+import { blank, candidate, problems, type Fields } from "@taaruf/shared/domain";
+import { forget, introduction, load, remember } from "@taaruf/shared/profile";
+import { contactFile, download } from "@taaruf/shared/export";
 import type { Scanner } from "./useScanner";
 export function Share({ sender, text }: { sender?: Fields; text: string }) {
   const [notice, set] = useState("");
