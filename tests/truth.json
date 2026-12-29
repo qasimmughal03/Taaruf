@@ -1,0 +1,657 @@
+[
+  {
+    "file": "single.png",
+    "group": "development",
+    "layout": 3,
+    "cards": [
+      {
+        "name": "Amber Birch",
+        "company": "Cedar Works",
+        "email": "amber@example.org",
+        "phones": [
+          "+923009248468",
+          "+922138242229"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "ff4a3d1e150b8c3ad3207bc075b1f34c423c0bb9c7f809efc8865cf34dbc3a42"
+  },
+  {
+    "file": "pair.png",
+    "group": "development",
+    "layout": 3,
+    "cards": [
+      {
+        "name": "Robin Jade",
+        "company": "Delta Trading",
+        "email": "robin@example.org",
+        "phones": [
+          "+923001580297",
+          "+922134233880"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.046153846153846156,
+          "w": 0.8928571428571429,
+          "h": 0.4307692307692308
+        }
+      },
+      {
+        "name": "Kiran Moon",
+        "company": "Summit Textiles",
+        "email": "kiran@example.org",
+        "phones": [
+          "+923003116820",
+          "+922133042733"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.5230769230769231,
+          "w": 0.8928571428571429,
+          "h": 0.4307692307692308
+        }
+      }
+    ],
+    "sha256": "adec6c49e54974ec2cf253dc00fc5555be280393fef4cd24050eb5bce70f2c7d"
+  },
+  {
+    "file": "held0.png",
+    "group": "clean",
+    "layout": 0,
+    "cards": [
+      {
+        "name": "Tara Brook",
+        "company": "Indigo Studio",
+        "email": "tara@example.org",
+        "phones": [
+          "+923004902325",
+          "+922138083517"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "f19e71465003023efa3ed837fa6d9eb6358f0251b1acc38786c3a9cf7ba22611"
+  },
+  {
+    "file": "held1.jpeg",
+    "group": "clean",
+    "layout": 1,
+    "cards": [
+      {
+        "name": "Sam River",
+        "company": "Ripple Industries",
+        "email": "sam@example.org",
+        "phones": [
+          "+923009824173",
+          "+922135907540"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "375a008f78a7efcfa122f2a63f50f3e05fb264d6f7502a8f89959dac475dd2fe"
+  },
+  {
+    "file": "held2.png",
+    "group": "clean",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Nora Penn",
+        "company": "Orchid Group",
+        "email": "nora@example.org",
+        "phones": [
+          "+923006021705",
+          "+922134343678"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "03905187c16fcbe086fc0d79d4c9f44ee5e1455e8c31dd835355ac641285aadd"
+  },
+  {
+    "file": "held3.jpeg",
+    "group": "clean",
+    "layout": 0,
+    "cards": [
+      {
+        "name": "Mira Bell",
+        "company": "Cedar Works",
+        "email": "mira@example.org",
+        "phones": [
+          "+923008698084",
+          "+922131479300"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "975cb0edeb243ea9911bdfaefa3876138daac9bc266ed5f9fe25520c50b15717"
+  },
+  {
+    "file": "held4.png",
+    "group": "clean",
+    "layout": 1,
+    "cards": [
+      {
+        "name": "Omar Reed",
+        "company": "Delta Trading",
+        "email": "omar@example.org",
+        "phones": [
+          "+923001736276",
+          "+922133642507"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "1bccab2c7d191806d8d1af603871109f3e9923a31a2a5616126d64f3ebbd22b7"
+  },
+  {
+    "file": "held5.jpeg",
+    "group": "clean",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Rana North",
+        "company": "Summit Textiles",
+        "email": "rana@example.org",
+        "phones": [
+          "+923005819813",
+          "+922139422717"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "3ba9a7b1818651633eb82987b5e1640bfab595c145403bd9027ecb6ec8fa6da4"
+  },
+  {
+    "file": "held6.png",
+    "group": "clean",
+    "layout": 0,
+    "cards": [
+      {
+        "name": "Lara Moss",
+        "company": "Indigo Studio",
+        "email": "lara@example.org",
+        "phones": [
+          "+923003899524",
+          "+922136456913"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "2db0ff3776c3893668d6672e2e1d8a67ac60fdcbcafb8e3af0e1c334fd27314b"
+  },
+  {
+    "file": "held7.jpeg",
+    "group": "clean",
+    "layout": 1,
+    "cards": [
+      {
+        "name": "Evan Shore",
+        "company": "Ripple Industries",
+        "email": "evan@example.org",
+        "phones": [
+          "+923003861288",
+          "+922139126690"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "13be134bfd123578e2951b20ae3fde26ef354f6668bafe4180f9785722caf218"
+  },
+  {
+    "file": "held8.png",
+    "group": "clean",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Zara Wood",
+        "company": "Orchid Group",
+        "email": "zara@example.org",
+        "phones": [
+          "+923007073864",
+          "+922135555714"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "a871316625cea4f911f05e22d2e3be9700475900e417da04f2edd540101c9b7d"
+  },
+  {
+    "file": "held9.jpeg",
+    "group": "clean",
+    "layout": 0,
+    "cards": [
+      {
+        "name": "Amal Rose",
+        "company": "Cedar Works",
+        "email": "amal@example.org",
+        "phones": [
+          "+923001290893",
+          "+922135574844"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "074a62f9c6ce2ab6773e919f0021293a41c8694f2e65b1c5b8c8619cd62f4820"
+  },
+  {
+    "file": "held10.png",
+    "group": "clean",
+    "layout": 1,
+    "cards": [
+      {
+        "name": "Ray Lake",
+        "company": "Delta Trading",
+        "email": "ray@example.org",
+        "phones": [
+          "+923002745756",
+          "+922137992456"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "79f58036d7763986d2bb2cceb7f6ba249f0c2b0186c93c5a9cf6b64c95775d70"
+  },
+  {
+    "file": "held11.jpeg",
+    "group": "clean",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Kim Blue",
+        "company": "Summit Textiles",
+        "email": "kim@example.org",
+        "phones": [
+          "+923006640934",
+          "+922136044848"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "67bda721c0e48c22c0ca3a3bfe72e28a5aab7fbc523b82b030035dd75602c240"
+  },
+  {
+    "file": "two.jpeg",
+    "group": "multi",
+    "layout": 1,
+    "cards": [
+      {
+        "name": "Noor West",
+        "company": "Indigo Studio",
+        "email": "noor@example.org",
+        "phones": [
+          "+923009886870",
+          "+922134568517"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.046153846153846156,
+          "w": 0.8928571428571429,
+          "h": 0.4307692307692308
+        }
+      },
+      {
+        "name": "Neel Grey",
+        "company": "Ripple Industries",
+        "email": "neel@example.org",
+        "phones": [
+          "+923004376936",
+          "+922135864631"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.5230769230769231,
+          "w": 0.8928571428571429,
+          "h": 0.4307692307692308
+        }
+      }
+    ],
+    "sha256": "5b45f42b26cb7872dda488e82bfc34db1ed8140032882190f78b1ac16f8e97d5"
+  },
+  {
+    "file": "rotate.png",
+    "group": "difficult",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Dua Spring",
+        "company": "Orchid Group",
+        "email": "dua@example.org",
+        "phones": [
+          "+923006357539",
+          "+922131849783"
+        ],
+        "box": {
+          "x": 0.08823529411764706,
+          "y": 0.05357142857142857,
+          "w": 0.8235294117647058,
+          "h": 0.8928571428571429
+        }
+      }
+    ],
+    "sha256": "56b64eb7a515fb9ef4dc765151484189ee8c4275a9a9b7a902eafba996c33793"
+  },
+  {
+    "file": "glare.png",
+    "group": "difficult",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Dua Spring",
+        "company": "Orchid Group",
+        "email": "dua@example.org",
+        "phones": [
+          "+923006320826",
+          "+922136930983"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "4caf571d3a167bb8456848ebc3dbb705d4e4fe0430f2978cd56a212386f146f0"
+  },
+  {
+    "file": "shadow.png",
+    "group": "difficult",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Dua Spring",
+        "company": "Orchid Group",
+        "email": "dua@example.org",
+        "phones": [
+          "+923006842645",
+          "+922137917843"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "23f3d8d1c371e7006d22969c6983fef6814252319aa0081ccc2e37d49f4c5d01"
+  },
+  {
+    "file": "mixed.png",
+    "group": "difficult",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "سحر Rose",
+        "company": "Orchid Group",
+        "email": "dua@example.org",
+        "phones": [
+          "+923008070396",
+          "+922139994910"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "f6083798315482fcddcd7c54cca767f10c50160a5f171de7a206a20ff275cbcb"
+  },
+  {
+    "file": "blur.png",
+    "group": "difficult",
+    "layout": 2,
+    "cards": [
+      {
+        "name": "Dua Spring",
+        "company": "Orchid Group",
+        "email": "dua@example.org",
+        "phones": [
+          "+923009667548",
+          "+922133316595"
+        ],
+        "box": {
+          "x": 0.05357142857142857,
+          "y": 0.08823529411764706,
+          "w": 0.8928571428571429,
+          "h": 0.8235294117647058
+        }
+      }
+    ],
+    "sha256": "15b599959ce68604f5cf27841923181f7e1aa72f69d0548d7906abe437f3eb9f"
+  },
+  {
+    "file": "blank.png",
+    "group": "difficult",
+    "layout": 2,
+    "cards": [],
+    "sha256": "b5b3b9aa61ef6483e697d6c1edcaa12a7a0c7893420ec32b0a297bc26c62c5d6"
+  },
+  {
+    "file": "dense.jpeg",
+    "group": "difficult",
+    "layout": 0,
+    "cards": [
+      {
+        "name": "Amber Birch",
+        "company": "Cedar Works",
+        "email": "amber@example.org",
+        "phones": [
+          "+923002602447",
+          "+922134166767"
+        ],
+        "box": {
+          "x": 0.027522935779816515,
+          "y": 0.0189873417721519,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Robin Jade",
+        "company": "Delta Trading",
+        "email": "robin@example.org",
+        "phones": [
+          "+923004760845",
+          "+922137988329"
+        ],
+        "box": {
+          "x": 0.5137614678899083,
+          "y": 0.0189873417721519,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Kiran Moon",
+        "company": "Summit Textiles",
+        "email": "kiran@example.org",
+        "phones": [
+          "+923007426429",
+          "+922139932032"
+        ],
+        "box": {
+          "x": 0.027522935779816515,
+          "y": 0.21518987341772153,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Tara Brook",
+        "company": "Indigo Studio",
+        "email": "tara@example.org",
+        "phones": [
+          "+923006098858",
+          "+922133447401"
+        ],
+        "box": {
+          "x": 0.5137614678899083,
+          "y": 0.21518987341772153,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Sam River",
+        "company": "Ripple Industries",
+        "email": "sam@example.org",
+        "phones": [
+          "+923002689255",
+          "+922138360059"
+        ],
+        "box": {
+          "x": 0.027522935779816515,
+          "y": 0.41139240506329117,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Nora Penn",
+        "company": "Orchid Group",
+        "email": "nora@example.org",
+        "phones": [
+          "+923004302495",
+          "+922133603410"
+        ],
+        "box": {
+          "x": 0.5137614678899083,
+          "y": 0.41139240506329117,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Mira Bell",
+        "company": "Cedar Works",
+        "email": "mira@example.org",
+        "phones": [
+          "+923007986562",
+          "+922131318553"
+        ],
+        "box": {
+          "x": 0.027522935779816515,
+          "y": 0.6075949367088608,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Omar Reed",
+        "company": "Delta Trading",
+        "email": "omar@example.org",
+        "phones": [
+          "+923006830536",
+          "+922131692363"
+        ],
+        "box": {
+          "x": 0.5137614678899083,
+          "y": 0.6075949367088608,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Rana North",
+        "company": "Summit Textiles",
+        "email": "rana@example.org",
+        "phones": [
+          "+923007413703",
+          "+922133304881"
+        ],
+        "box": {
+          "x": 0.027522935779816515,
+          "y": 0.8037974683544303,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      },
+      {
+        "name": "Lara Moss",
+        "company": "Indigo Studio",
+        "email": "lara@example.org",
+        "phones": [
+          "+923001961344",
+          "+922135976781"
+        ],
+        "box": {
+          "x": 0.5137614678899083,
+          "y": 0.8037974683544303,
+          "w": 0.45871559633027525,
+          "h": 0.17721518987341772
+        }
+      }
+    ],
+    "sha256": "ba3c7bf4d28d3db1c0bc4b5d58894a44dacb23458fa65b310585c698c0006b93"
+  }
+]

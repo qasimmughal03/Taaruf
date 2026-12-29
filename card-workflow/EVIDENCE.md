@@ -1,0 +1,51 @@
+# Synthetic acceptance record
+
+Measured with `node card-workflow/run.mjs verify` on Windows, Intel Core i5-1345U, 15.6 GiB RAM, Chromium 153.0.8010.12. The benchmark feeds the built app actual PNG/JPEG files through its photo input. Times run from selection through the first review crop, including all recognition for that photo. The first clean image took 9.377 s with a fresh browser context. The next 11 averaged 5.852 s in that context with a new worker per selection. The first read includes loading the OCR assets from a local preview. These are desktop measurements. The separate 360 px review test uses 4× CPU throttling in Chromium.
+
+| Scene | Detection precision | Detection recall | Exact phones | Exact emails | Wrong phones without warning / shown | Time |
+|---|---:|---:|---:|---:|---:|---:|
+| Clean held-out | 12/12 | 12/12 | 24/24 | 12/12 | 0/24 | 5.14–9.38 s each |
+| Two separated | 2/2 | 2/2 | 4/4 | 2/2 | 0/4 | 7.34 s |
+| Quarter turn | 1/1 | 1/1 | 2/2 | 1/1 | 0/2 | 5.15 s |
+| Glare | 1/1 | 1/1 | 2/2 | 1/1 | 0/2 | 5.79 s |
+| Shadow | 1/1 | 1/1 | 2/2 | 1/1 | 0/2 | 6.33 s |
+| Mixed script | 1/1 | 1/1 | 2/2 | 1/1 | 0/2 | 8.22 s |
+| Blur | 1/1 | 1/1 | 0/2 | 0/1 | 0/0 | 8.57 s |
+| Blank | 0/1 | No card | None | None | 0 shown | 7.12 s |
+| Dense ten | 10/10 | 10/10 | 20/20 | 10/10 | 0/20 | 21.09 s |
+
+Across 29 true cards there were 30 outputs, 0/29 missing regions, 0/30 duplicate regions and 0/30 outputs with detected cross-card leakage. The blank area produced the one extra output. A detected region can still be unusable. Blur lost both numbers and the email. The reader missed the name and company on the mixed-script card. The clean layouts also matched 12/12 names and 12/12 companies. Across the 29 cards there were 56/58 exact phones and 28/29 exact emails. There were no wrong phone numbers among the 56 displayed. The previous build returned one correct and one incorrect phone on the blurred scene, so recall fell by one on this set. The warning to check digits is a general precaution, not calibrated confidence.
+
+## OCR engine selection
+
+The [PaddleX recognition benchmark](https://paddlepaddle.github.io/PaddleX/3.8/en/pipeline_usage/tutorials/ocr_pipelines/OCR.html) reports higher general recognition accuracy for PP-OCRv6 Small (81.3%) than Tiny (73.5%). These module results do not measure exact contact fields. To choose a phone-browser model, `node tests/compare.mjs` generated six fictional staff badges and six different visiting cards for a development comparison. Variants included modest skew, light blur, reversed contrast and a serif font. Every reader saw the same twelve JPEGs. The test passed the badge setting for badge photos, used the app's field parser, and compared extracted fields to the separately held answers. Phone matches require exact normalized numbers. All other strings require exact spelling. This test covers reading and field mapping with preframed inputs. The separate frozen evaluation above includes automatic crops.
+
+| Reader | Names | Titles | Employee numbers | Phones | Emails | Total | Setup | Mean read |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PP-OCRv6 Tiny | 12/12 | 12/12 | 6/6 | 6/6 | 6/6 | 42/42 | 4.83 s | 1.34 s |
+| PP-OCRv6 Small | 12/12 | 12/12 | 6/6 | 6/6 | 6/6 | 42/42 | 5.61 s | 3.83 s |
+| PP-OCRv5 Mobile | 12/12 | 12/12 | 5/6 | 6/6 | 6/6 | 41/42 | 5.63 s | 3.41 s |
+| Tesseract.js 7 English best_int | 11/12 | 12/12 | 6/6 | 6/6 | 5/6 | 40/42 | 0.57 s | 0.28 s |
+
+Initial model-selection run in desktop Chromium, one new page per reader, one worker per set, localhost assets and external requests blocked during inference. Setup runs from engine creation to readiness, excluding the initial page bundle. Mean read excludes setup and JPEG fetch. The five fields occur in different combinations. An employee number and a phone number are scored separately. Each model saw only six examples of either. A perfect score here cannot establish accuracy on real cards. Chose Tiny for the smaller download and lower latency of the two tied readers. Tesseract remains the local fallback.
+
+A second comparison using the final worker repeated the same field scores for all four models. The mean read times were 1.67 s for Tiny, 4.69 s for Small, 3.95 s for v5 Mobile and 0.35 s for Tesseract while release checks were running. Separate first reads of a fictional business card at 360 px took 7.11 s in Chromium and 8.39 s in WebKit, including model setup. Both loaded Tiny without requesting the Tesseract language asset. Treat single-run timings as approximate.
+
+## Dynamic fields and local interpretation
+
+The initial test showed that a long code under an unfamiliar label became a mobile number. Another regression showed that information from the second column of an employee badge disappeared. The updated tests exercise printed labels with Unicode, repeated labels, multiple fields per line, numeric values with leading zeroes and reordered columns. Extra fields stay unchecked by default. Unit tests check exclusion from sender storage and introductions and escaping in the downloaded vCard note.
+
+A separate fictional PNG contains an unfamiliar occupation and two custom labels. Chromium and WebKit both loaded MiniLM from the local preview, recognized the occupation, exposed editable Habitat zone and Dive code fields and downloaded only the selected note after correction. The tests also check the diagnostic payload for leaks and assert that requests stay on the local preview. The first two browser tests took 18.4 and 20.3 seconds respectively for the full interaction, including loading, recognition, editing and download. These times include other work beyond OCR.
+
+In a 360 px Chromium preview using a second fictional badge, the printed Branch, Safety tier and Team colour labels became three editable fields. The reader resolved the layout without requesting MiniLM. Renaming, adding, removing and reopening after confirmation preserved the edited data. Unlabeled text can still be ambiguous. The classifier ranks broad meanings by text similarity and can misclassify unfamiliar occupations, organizations or a heading with no delimiter.
+
+## Diagnostic regression
+
+A generated 2268 × 4032 JPEG places an upright fictional card inside a portrait frame with no detectable edge contrast. The previous auto mode rotated it by 270° and missed both numbers. The revised full-frame path preserved 0° and returned both exact numbers, the name and the email in Chromium. A separate WebKit preview check verified the upright orientation, name and both numbers. These checks used the development card, outside the benchmark. The diagnostic report test also checks explicit sending, rejection of raw text and denial of remote browser reads.
+
+## Method and reproducibility
+
+- The generator in `tests/fixtures.mjs` uses seed 17091, synthetic contacts and example.org. Development uses layout 3. Layouts 0, 1 and 2 each have four distinct clean held-out cards. The images and separate manifest were fixed before OCR work. No held-out tuning. Run the tests against the checked-in bytes. Regenerating on another machine can change fonts and rasterization.
+- `tests/quality.spec.ts` verifies file hashes and reads the visible fields and normalized crop boxes. The app receives images alone. The scorer assigns the highest-overlap unused region at intersection over union ≥0.5. Missing records remain in denominators. Phones must match exactly after international normalization. Each match consumes a reference phone. Email uses exact string equality. Leakage counts fields equal to another source card’s unique phone, email, name or company within the photo. Shared names and OCR errors can hide leakage. See `output/results.json` for per-image results from the most recent run.
+- In the ten-card journey, Chromium and WebKit at 360 px reviewed a pair plus eight singles, edited a Unicode label and downloaded all ten. An independent parser checked boundaries, names, and both numbers per contact, then a second download excluded one entry. The test creates a sender, checks exact text and recipient for one intercepted draft, returns to the selection, clears cards, reloads and forgets the sender. External requests were blocked. No draft was delivered.
+- Results cannot estimate performance on real business cards or certify OS import behavior. Native camera, Urdu rendering, Contacts, share sheets, WhatsApp and the human pilot remain unverified. See the [checklists](../README.md).

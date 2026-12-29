@@ -1,0 +1,25 @@
+{
+  "core": [],
+  "export": [
+    "core"
+  ],
+  "scan": [
+    "export"
+  ],
+  "review": [
+    "scan"
+  ],
+  "mine": [
+    "review"
+  ],
+  "reply": [
+    "mine"
+  ],
+  "quality": [
+    "review"
+  ],
+  "release": [
+    "reply",
+    "quality"
+  ]
+}

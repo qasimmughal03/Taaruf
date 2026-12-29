@@ -1,0 +1,7 @@
+# Preserve model and fixture bytes on Windows and Unix checkouts.
+models/*.onnx binary
+models/*.tar binary
+models/tokenizer*.json -text
+tests/images/*.png binary
+tests/images/*.jpeg binary
+tests/images/*.jpg binary
