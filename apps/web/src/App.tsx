@@ -1,4 +1,4 @@
-import { ScanLine, ContactRound, Lightbulb, ShieldCheck } from "lucide-react";
+import { ScanLine, ContactRound } from "lucide-react";
 import { useState } from "react";
 import { Mine } from "./Mine";
 import { Reply } from "./ReplyForm";
@@ -18,7 +18,6 @@ export function App() {
   const [mine, setMine] = useState(false);
   const [sender, save] = useState(() => load());
   const [target, setTarget] = useState<Candidate>();
-  const [tips, show] = useState(false);
   const empty = !scanner.cards.length && !scanner.busy;
   return (
     <>
@@ -80,7 +79,15 @@ export function App() {
           </nav>
         </div>
       </header>
-      <main className={(mine ? own : scanner).card ? "reading" : ""}>
+      <main
+        className={
+          (mine ? own : scanner).card
+            ? "reading"
+            : !mine && empty
+              ? "start"
+              : ""
+        }
+      >
         {mine ? (
           <Mine scanner={own} sender={sender} save={save} />
         ) : target ? (
@@ -94,33 +101,7 @@ export function App() {
           />
         ) : (
           <>
-            <div className="row spread">
-              <h1>
-                {scanner.card && !scanner.busy
-                  ? "Review cards"
-                  : "Collect cards"}
-              </h1>
-              {empty && (
-                <button onClick={() => show(!tips)} aria-expanded={tips}>
-                  <Lightbulb />
-                  Photo tips
-                </button>
-              )}
-            </div>
-            {empty && (
-              <p className="lead">Turn visiting cards into phone contacts.</p>
-            )}
-            {tips && empty && (
-              <div className="hint">
-                Lay one or two cards flat on a dark surface with space between
-                them. Keep all edges in view and avoid glare. Scan more photos
-                for a larger batch. English text recognition only. JPEG or PNG
-                up to 14 MB each.{" "}
-                {window.isSecureContext
-                  ? "For Live scan, hold one card steady until the shutter fires."
-                  : "Live scan needs HTTPS or localhost. Use Take photo on this connection."}
-              </div>
-            )}
+            {!empty && !scanner.busy && !scanner.card && <h1>Your cards</h1>}
             <Collect
               scanner={scanner}
               reply={(c) => {
@@ -128,12 +109,6 @@ export function App() {
                 window.scrollTo(0, 0);
               }}
             />
-            {empty && (
-              <div className="privacy row">
-                <ShieldCheck />
-                Photos stay on this device
-              </div>
-            )}
           </>
         )}
       </main>

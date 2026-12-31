@@ -101,5 +101,7 @@ test("mobile first use, errors, cancellation, duplicates and editing", async ({
   await page.getByText("All cards").click();
   await expect(page.getByText(/نور Lee/)).toBeVisible();
   await page.getByText("Clear cards").click();
-  await expect(page.getByText("Choose photos")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Choose photos", exact: true }),
+  ).toBeVisible();
 });

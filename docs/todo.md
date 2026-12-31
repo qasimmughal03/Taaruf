@@ -44,6 +44,7 @@ The maintainer should verify that shared `main` includes the app, lockfile, mode
 | [TF-030 · #31](https://github.com/qasimmughal03/Taaruf/issues/31) | Review bulk contact enrichment suggestions | Teams |
 | [TF-031 · #32](https://github.com/qasimmughal03/Taaruf/issues/32) | Manage team roles and permissions | Teams |
 | [TF-032 · #33](https://github.com/qasimmughal03/Taaruf/issues/33) | Simplify the mobile scan review screen | Sprint 1 |
+| [TF-033 · #35](https://github.com/qasimmughal03/Taaruf/issues/35) | Make capture, review and download easier on a phone | Capture |
 
 ## Implementation and remaining checks
 

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, X } from "lucide-react";
+import { Camera, Images, X } from "lucide-react";
 import { frameGuide, liveFrame } from "@taaruf/ocr/photos";
 
 export function LiveCamera({
+  badge,
+  onPick,
   onCapture,
   onClose,
 }: {
+  badge: boolean;
+  onPick: (library: boolean) => void;
   onCapture: (file: File) => void;
   onClose: () => void;
 }) {
@@ -37,7 +41,7 @@ export function LiveCamera({
       if (closed) return;
       stop();
       fail(
-        "Camera unavailable. Check permissions, or close this view and use Take photo or Choose photos.",
+        "Camera unavailable. Allow camera access in your browser or choose a photo below.",
       );
     }
     function hide() {
@@ -134,13 +138,24 @@ export function LiveCamera({
       onCancel={onClose}
     >
       <div className="row spread">
-        <strong>Live scan</strong>
+        <strong>{badge ? "Scan a badge" : "Live scan"}</strong>
         <button aria-label="Close camera" onClick={onClose}>
           <X />
         </button>
       </div>
       <div className="viewfinder" hidden={!!error}>
         <video ref={video} muted playsInline />
+        {!b && (
+          <div
+            className={"aim" + (badge ? " portrait" : "")}
+            aria-hidden="true"
+          >
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+        )}
         {b && (
           <span
             style={{
@@ -153,7 +168,14 @@ export function LiveCamera({
         )}
       </div>
       {error ? (
-        <p role="alert">{error}</p>
+        <div className="camera-recovery">
+          <Camera size={42} aria-hidden="true" />
+          <p role="alert">{error}</p>
+          <button className="primary" onClick={() => onPick(false)}>
+            Take photo
+          </button>
+          <button onClick={() => onPick(true)}>Choose photos</button>
+        </div>
       ) : (
         <>
           <progress
@@ -164,7 +186,7 @@ export function LiveCamera({
           <p role="status">
             {saving ? "Capturing…" : (guide?.message ?? "Starting camera…")}
           </p>
-          <div className="row spread">
+          <div className="camera-controls">
             <label className="row">
               <input
                 type="checkbox"
@@ -177,12 +199,15 @@ export function LiveCamera({
               Auto-capture
             </label>
             <button
-              className="primary"
+              className="shutter"
+              aria-label="Capture"
               disabled={!guide || saving}
               onClick={() => trigger.current()}
             >
               <Camera />
-              Capture
+            </button>
+            <button className="from-library" onClick={() => onPick(true)}>
+              <Images /> Photos
             </button>
           </div>
         </>
