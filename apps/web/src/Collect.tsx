@@ -7,10 +7,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ScanLine,
+  IdCard,
+  ContactRound,
+  ShieldCheck,
+  Lightbulb,
+  CircleCheck,
 } from "lucide-react";
 import { LiveCamera } from "./LiveCamera";
 import { BackReview, BothPhotos, SidePicker } from "./TwoSides";
-import { ScanLine } from "lucide-react";
+
 import { Artwork } from "@taaruf/ui/Artwork";
 import { Editor } from "@taaruf/ui/Fields";
 import {
@@ -201,12 +207,14 @@ export function Collect({
   const camera = useRef<HTMLInputElement>(null),
     album = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState("");
+  const [downloaded, setDownloaded] = useState(false);
   const [drag, setDrag] = useState(false);
   const [live, setLive] = useState(false);
   const [whole, setWhole] = useState(false);
   const [badge, setBadge] = useState(false);
   const count = useRef<HTMLElement>(null);
   useEffect(() => {
+    if (busy || card) setDownloaded(false);
     if (!busy && card) {
       count.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -263,7 +271,36 @@ export function Collect({
     window.isSecureContext &&
     typeof navigator.mediaDevices?.getUserMedia === "function";
   const buttons = (
-    <>
+    <div className="capture-controls">
+      <div className="mode-selector" role="radiogroup" aria-label="Card type">
+        <label>
+          <input
+            type="radio"
+            name="card-type"
+            checked={!badge}
+            onChange={() => setBadge(false)}
+          />
+          <ContactRound /> Business card
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="card-type"
+            checked={badge}
+            onChange={() => setBadge(true)}
+          />
+          <IdCard /> Staff ID badge
+        </label>
+      </div>
+      <p className="mode-guide" aria-live="polite">
+        {badge
+          ? "Keep the badge upright with all four edges in view."
+          : whole
+            ? "Fit one card in the photo. We’ll keep the full image."
+            : canLive
+              ? "Hold one card steady for automatic capture."
+              : "Take a photo or choose one from your library."}
+      </p>
       {canLive && (
         <button
           className="primary live-launch"
@@ -292,15 +329,7 @@ export function Collect({
           Choose photos
         </button>
       </div>
-      <div className="row scan-options">
-        <label className="row whole">
-          <input
-            type="checkbox"
-            checked={badge}
-            onChange={(e) => setBadge(e.target.checked)}
-          />
-          Staff ID badge
-        </label>
+      <div className="scan-options row">
         {!badge && (
           <label className="row whole">
             <input
@@ -311,14 +340,34 @@ export function Collect({
             Scan whole photo
           </label>
         )}
+        <details className="tips">
+          <summary>
+            <Lightbulb /> Photo tips
+          </summary>
+          <p>
+            Lay cards flat on a dark surface. Avoid glare and leave space
+            between cards. For multiple cards, use Take photo or Choose photos.
+            Choose Scan whole photo if a crop cuts off text.
+          </p>
+          <p>
+            English text recognition. Use JPEG or PNG files up to 14 MB each.
+            {!canLive &&
+              " Live scan needs camera support and HTTPS or localhost."}
+          </p>
+        </details>
       </div>
-    </>
+    </div>
   );
   return (
     <>
       {inputs}
       {live && (
         <LiveCamera
+          badge={badge}
+          onPick={(library) => {
+            setLive(false);
+            (library ? album : camera).current?.click();
+          }}
           onClose={() => setLive(false)}
           onCapture={(file) => {
             setLive(false);
@@ -342,7 +391,8 @@ export function Collect({
       {s.failed && !busy && <Diagnostics measurement={s.failed} />}
       {busy ? (
         <div role="status" className="panel loading">
-          <h2>Reading cards…</h2>
+          <ScanLine size={42} aria-hidden="true" />
+          <h2>Reading card details…</h2>
           <progress />
           <p>{busy}</p>
           <button onClick={s.cancel}>Cancel</button>
@@ -361,23 +411,34 @@ export function Collect({
             add(e.dataTransfer.files);
           }}
         >
-          <Artwork />
-          <h2>Add your card photos</h2>
-          <p>
-            {badge
-              ? "One upright badge per photo. Include the name, title and employee number."
-              : whole
-                ? "One card per photo, with no cropping."
-                : "Include one or more cards per photo."}
-          </p>
-          {buttons}
-          <small className="dragline">or drag and drop photos here</small>
+          <div className="scan-art">
+            <Artwork badge={badge} />
+            <small className="dragline">Drag and drop photos here</small>
+          </div>
+          <div className="scan-start">
+            {mine ? (
+              <h2>Scan your own card</h2>
+            ) : (
+              <h1>{badge ? "Scan a badge" : "Scan a card"}</h1>
+            )}
+            {!mine && (
+              <p className="purpose">Turn a photo into a phone contact.</p>
+            )}
+            {buttons}
+            <div className="privacy row">
+              <ShieldCheck />
+              Photos stay on this device
+            </div>
+          </div>
         </div>
       ) : card && s.pendingBack ? (
         <BackReview front={card} back={s.pendingBack} s={s} />
       ) : card ? (
         <div key={card.id}>
-          <div className={"row spread" + (direct ? " single-nav" : "")}>
+          <div
+            className={"row spread review-nav" + (direct ? " single-nav" : "")}
+          >
+            {direct && <h1>Review contact</h1>}
             <button
               aria-label="Previous card"
               disabled={!i}
@@ -464,7 +525,14 @@ export function Collect({
               )}
               <UnassignedNumbers card={card} update={s.update} />
               {!card.softFocus && (
-                <p className="hint">
+                <p
+                  className={
+                    "hint" +
+                    (card.fields.email || card.fields.phones.length
+                      ? " review-help"
+                      : "")
+                  }
+                >
                   {card.employeeNumber !== undefined
                     ? "Check the name, title and employee number."
                     : !card.fields.email && !card.fields.phones.length
@@ -553,6 +621,7 @@ export function Collect({
                 disabled={!!problems(card.fields).length}
                 onClick={() => {
                   download([{ ...card, reviewed: true, selected: true }]);
+                  setDownloaded(true);
                   accept(card);
                 }}
               >
@@ -564,6 +633,18 @@ export function Collect({
         </div>
       ) : (
         <>
+          {downloaded && (
+            <div role="status" className="import-notice">
+              <CircleCheck />
+              <div>
+                <strong>Contact file ready</strong>
+                <p>
+                  Open the downloaded file and choose Add to Contacts to finish
+                  saving.
+                </p>
+              </div>
+            </div>
+          )}
           <h2>
             {cards.length} {cards.length === 1 ? "card" : "cards"} ·{" "}
             {selected.length} selected
@@ -575,7 +656,10 @@ export function Collect({
                 aria-label={"Include card " + (j + 1)}
                 disabled={!c.reviewed}
                 checked={c.selected}
-                onChange={() => s.update({ ...c, selected: !c.selected })}
+                onChange={() => {
+                  setDownloaded(false);
+                  s.update({ ...c, selected: !c.selected });
+                }}
               />
               <button onClick={() => select(c.id)}>
                 {c.fields.name || "Card " + (j + 1)} ·{" "}
@@ -598,15 +682,29 @@ export function Collect({
           ))}
           {!mine && (
             <>
-              <p>
-                Open the downloaded file in Contacts. If batch import fails, use
-                the individual download buttons.
-              </p>
+              {!downloaded && (
+                <p>Open the downloaded file in Contacts to finish saving.</p>
+              )}
               <div className="sticky row">
+                {downloaded && (
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      canLive ? setLive(true) : camera.current?.click()
+                    }
+                  >
+                    <ScanLine />
+                    Scan another
+                  </button>
+                )}
                 <button
-                  className="primary"
+                  className={downloaded ? "outline" : "primary"}
                   disabled={!selected.length}
-                  onClick={() => download(selected)}
+                  onClick={() => {
+                    download(selected);
+                    setDownloaded(true);
+                    window.scrollTo(0, 0);
+                  }}
                 >
                   <Download />
                   Download contacts
@@ -614,14 +712,20 @@ export function Collect({
               </div>
             </>
           )}
-          <details>
+          <details className="add-photos">
             <summary>
               <Plus />
               Add photos
             </summary>
             {buttons}
           </details>
-          <button className="danger" onClick={s.clear}>
+          <button
+            className="danger"
+            onClick={() => {
+              s.clear();
+              setDownloaded(false);
+            }}
+          >
             Clear cards
           </button>
         </>

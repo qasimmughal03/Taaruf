@@ -1,6 +1,10 @@
 # Taaruf progress
 
-Current node **release**. [Sprint 1 verification](EVIDENCE.md#sprint-1-verification) covers live scanning, contextual extraction, low-confidence review, two-sided merging and personal QR sharing. `npm run verify` passed all eight gates including 27 browser checks. A separate `npm test` passed 34 tests including the added field correction test. Native capture, QR import and the pilot remain open in [#4](https://github.com/qasimmughal03/Taaruf/issues/4) and [#6](https://github.com/qasimmughal03/Taaruf/issues/6).
+Current node **release**. [TF-033](EVIDENCE.md#mobile-scan-flow) simplified the camera, single-card review and import screens. `npm run verify` passed all eight stages with 34 unit tests and 29 browser cases. Physical phone permission and native import checks remain open in [#4](https://github.com/qasimmughal03/Taaruf/issues/4).
+
+## Sprint 1
+
+[Sprint 1 verification](EVIDENCE.md#sprint-1-verification) covers live scanning, contextual extraction, low-confidence review, two-sided merging and personal QR sharing. `npm run verify` passed all eight gates including 27 browser checks. A separate `npm test` passed 34 tests including the added field correction test. Native capture, QR import and the pilot remain open in [#4](https://github.com/qasimmughal03/Taaruf/issues/4) and [#6](https://github.com/qasimmughal03/Taaruf/issues/6).
 
 ## Earlier release work
 

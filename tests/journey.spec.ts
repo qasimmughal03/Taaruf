@@ -116,7 +116,9 @@ test("ten through UI, selected export, sender, one intercepted draft and clear",
   await page.getByText("Back to cards").click();
   await expect(page.getByText(/10 cards · 9 selected/)).toBeVisible();
   await page.getByText("Clear cards").click();
-  await expect(page.getByText("Take photo")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Take photo", exact: true }),
+  ).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
     "Demo",
   );

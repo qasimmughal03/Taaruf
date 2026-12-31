@@ -105,6 +105,8 @@ test("front edits survive merging, resolving a conflict and removing the back", 
   const vcf = readFileSync(await (await file).path(), "utf8");
   expect(vcf.match(/BEGIN:VCARD/g)).toHaveLength(1);
   expect(vcf).toContain("robin@example.org");
+  await expect(page.getByText("Contact file ready")).toBeVisible();
+  await expect(page.getByText("Scan another")).toBeVisible();
   await page.getByText(/Edited front.*Edit/).click();
   page.once("dialog", (d) => d.accept());
   await page.getByText("Remove back", { exact: true }).click();
@@ -128,7 +130,9 @@ test("camera denial leaves the native picker usable", async ({ page }) => {
   await page.getByText("Live scan", { exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Camera unavailable");
   await page.getByLabel("Close camera").click();
-  await expect(page.getByText("Choose photos")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Choose photos", exact: true }),
+  ).toBeVisible();
 });
 test("steady synthetic camera captures once and releases the stream", async ({
   page,
@@ -263,4 +267,39 @@ test("a late permission grant releases the camera after closing or switching awa
       )
       .toBe("ended");
   }
+});
+
+test("small-screen badge mode, keyboard switch and camera recovery", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: {
+        getUserMedia: async () => {
+          throw Error("denied");
+        },
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  await page.getByLabel("Business card", { exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByLabel("Staff ID badge")).toBeChecked();
+  await expect(
+    page.getByRole("heading", { name: "Scan a badge" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Scan whole photo")).toHaveCount(0);
+  await expect(page.getByText("Live scan", { exact: true })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+  await page.getByText("Live scan", { exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const choose = page.waitForEvent("filechooser", { timeout: 5000 });
+  await dialog.getByText("Choose photos").click();
+  expect((await choose).isMultiple()).toBe(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Staff ID badge")).toBeChecked();
 });

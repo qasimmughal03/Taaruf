@@ -74,6 +74,16 @@ The previous monorepo run and this run both returned 56/58 exact phone numbers a
 
 The release run passed all eight stages with 27 browser cases, including the corrected ten-card journey on both engines. `npm test` passed 34 unit tests including one added after the scan stage. The final `npm run build` and both `npm run test:workspaces` checks passed. Vite emitted existing OpenCV and Lucide warnings. The first verification attempt overlapped the standalone browser run on port 4198. The successful verification ran after that port was free.
 
+## Mobile scan flow
+
+`npm run verify` passed all eight stages with 34 unit tests and 29 browser cases. The fixed image set matched 27 of 29 names, 27 of 29 companies, 56 of 58 phone numbers and 28 of 29 emails, unchanged from Sprint 1.
+
+[TF-033](https://github.com/qasimmughal03/Taaruf/pull/36) checks the existing flow with fewer repeated instructions and a distinct choice between a business card and a badge. A keyboard test switches modes at 320 × 640, simulates camera denial and opens the library directly from that dialog. Both engines retained badge mode. The first permission test matched both the photo tips and a button. The revised checks identify the actual buttons by accessible name.
+
+- Nine viewport sizes from 320 to 1,366 CSS pixels, two modes and two browser engines produced 36 landing layouts with no horizontal document overflow and no visible button shorter than 44 CSS pixels. Portrait and landscape shutter placement, the review form and the post-download action were inspected with synthetic inputs.
+- A 360 × 420 viewport simulates limited room while typing. The name, zoom and download controls remained reachable. This does not exercise an actual phone keyboard.
+- A QR decoder verified the local HTTPS preview address. Desktop Chromium opened a simulated 1,920 pixel video stream with test permission and certificate overrides. That check cannot confirm mobile certificate trust, camera permission, native picker behavior or contact import. No certificate was installed, and the preview used no public relay.
+
 ## Method and reproducibility
 
 - The generator in `tests/fixtures.mjs` uses seed 17091, synthetic contacts and example.org. Development uses layout 3. Layouts 0, 1 and 2 each have four distinct clean held-out cards. The images and separate manifest were fixed before OCR work. No held-out tuning. Run the tests against the checked-in bytes. Regenerating on another machine can change fonts and rasterization.

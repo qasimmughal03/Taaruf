@@ -32,7 +32,7 @@ test("camera recovery, memory limits, keyboard, unsafe text and sender OCR", asy
     "capture",
     "environment",
   );
-  await page.getByText("Take photo").click();
+  await page.getByRole("button", { name: "Take photo", exact: true }).click();
   await expect(page.getByText(/No camera/)).toBeVisible();
   await page
     .locator("input[multiple]")
@@ -67,7 +67,9 @@ test("camera recovery, memory limits, keyboard, unsafe text and sender OCR", asy
   await expect(page.getByText("Confirm card")).toBeDisabled();
   await expect(page.getByText(/No clear contact/)).toBeVisible();
   await page.getByText("Remove card").click();
-  await expect(page.getByText("Take photo")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Take photo", exact: true }),
+  ).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => Reflect.get(window, "live").size))
     .toBe(0);
