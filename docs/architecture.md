@@ -66,6 +66,13 @@ The MiniLM step runs at most once per PaddleOCR reading. The arrows describe the
 - PaddleOCR samples contrast transitions before handing pixels to the worker. A soft crop shows a retake hint. Only the user can move an unassigned number into a phone field. Unknown labels, ID-like values and low-confidence guesses require review.
 - The review score for a scan is separate from OCR confidence. A high mean line score cannot prove that a word, digit or field assignment is correct. Never infer a missing digit from a plausible phone format.
 
+### Camera, review and sharing
+
+- [LiveCamera](../apps/web/src/LiveCamera.tsx) requests video only after user interaction. [Frame guidance](../packages/ocr/src/photos.ts) samples a small preview and requires a single steady, sharp region for auto-capture. Manual capture bypasses the guidance. Closing the dialog, hiding the page or taking a photo releases the stream. The resulting JPEG enters the existing scan queue.
+- [Layout analysis](../packages/ocr/src/layout.ts) checks neighboring fragments for geometric proximity and valid phone or email formats. Raw OCR remains available. [Fields](../packages/ui/src/Fields.tsx) shows the weakest matching line score below 85, or below 95 for phone and employee numbers. Values without a matching reading have no score.
+- [TwoSides](../apps/web/src/TwoSides.tsx) holds a second scan for approval. [combineSides](../packages/shared/src/sides.ts) preserves a front snapshot, deduplicates numbers with their extensions and invalidates review. Only the single merged candidate can be exported. Diagnostic reports cover the original front.
+- [CardQR](../apps/web/src/CardQR.tsx) renders the confirmed sender through the shared vCard serializer. The lazy-loaded encoder produces a local PNG. Above 1,400 UTF-8 bytes the screen offers the existing contact download instead.
+
 ### Field ownership and consent
 
 | Data | Lifetime and allowed destinations |

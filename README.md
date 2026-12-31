@@ -28,11 +28,17 @@ The [models](models), [tests](tests), [engineering checks](card-workflow) and [t
 
 ## Scan and download
 
-Select **Take photo** or **Choose photos**. For one upright staff badge, check **Staff ID badge** first. That setting keeps the entire frame, reads an employee number beside or below its label, and puts the name and title first. The employee number is only for review. The app leaves its value out of contact files, profiles and reports. An optional diagnostic report can indicate whether a number was found.
+On localhost or trusted HTTPS, choose **Live scan** and allow the camera. Hold a single card steady inside the frame until it captures. Turn off **Auto-capture** to use the shutter manually. If the camera is unavailable or you are using a plain HTTP Wi-Fi link, select **Take photo** or **Choose photos**. For one upright staff badge, check **Staff ID badge** first. That setting keeps the entire frame, reads an employee number beside or below its label, and puts the name and title first. The employee number is only for review. The app leaves its value out of contact files, profiles and reports. An optional diagnostic report can indicate whether a number was found.
 
 Check the crop and edit fields in place. To fix a missing name, title, company or employee number, open **Text from photo**, select a field and tap the printed line. Name is the default. The edit applies immediately. Use **Undo** before making another change to restore the previous value. For a single card, **Download contacts** confirms the visible details and downloads the contact immediately. Open the file to import it on the phone. **Confirm card** lets you keep reviewing a batch or use Share back without downloading yet.
 
 If a crop looks blurred, retake it in good light and tap the text to focus. A number under an unfamiliar label can appear in **Additional fields**. When its format fits the selected country, compare it with the photo and choose **Use as phone** only if it is a phone number. This moves the original digits into a phone field. Verify its type before downloading.
+
+A **Check** percentage shows a weak OCR reading for that value. Compare the field with the photo even when no warning appears. The score describes text recognition and cannot validate the field assignment.
+
+For two-sided cards, scan the front, make corrections and tap **Add back**. Fill the photo with the other side. Review the two images and pick a side for conflicting values before **Combine sides**. You can switch between the images and download one contact. **Remove back** restores the front as it was before combining, including edits made before the merge.
+
+To share your own details, confirm **My card** and tap **Show QR code**. Anyone who scans the code can read the contact, including notes you approved. **Hide QR code** removes it from the screen. **Save QR image** creates a separate PNG. Use **Download contacts** for a large contact.
 
 ### Fields discovered on the card
 

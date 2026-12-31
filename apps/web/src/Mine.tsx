@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pencil, Share2, Copy } from "lucide-react";
+import { CardQR } from "./CardQR";
 import { Collect } from "./Collect";
 import { Editor } from "@taaruf/ui/Fields";
 import { blank, candidate, problems, type Fields } from "@taaruf/shared/domain";
@@ -119,6 +120,7 @@ export function Mine({
         <div className="panel">
           <h2>Introduction</h2>
           <pre>{introduction(sender)}</pre>
+          <CardQR sender={sender} />
           <Share sender={sender} text={introduction(sender)} />
           <p>
             {opt

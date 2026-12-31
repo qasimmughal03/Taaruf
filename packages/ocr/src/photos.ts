@@ -283,3 +283,77 @@ export async function crop(
     image.close();
   }
 }
+
+export function frameGuide() {
+  let anchor: Box | undefined,
+    start = 0,
+    last = 0;
+  return (boxes: Box[], sharp: boolean, now: number) => {
+    const box = boxes.length === 1 ? boxes[0] : undefined;
+    const problem = !box
+      ? "Frame one card"
+      : box.x < 0.02 ||
+          box.y < 0.02 ||
+          box.x + box.w > 0.98 ||
+          box.y + box.h > 0.98
+        ? "Keep all four edges in view"
+        : box.w * box.h < 0.18
+          ? "Move closer"
+          : !sharp
+            ? "Hold still and focus"
+            : "";
+    if (!box || problem) {
+      anchor = undefined;
+      return {
+        box: box?.w === 1 && box.h === 1 ? undefined : box,
+        ready: false,
+        progress: 0,
+        message: problem,
+      };
+    }
+    if (
+      !anchor ||
+      now - last > 450 ||
+      Math.max(
+        Math.abs(anchor.x - box.x),
+        Math.abs(anchor.y - box.y),
+        Math.abs(anchor.w - box.w),
+        Math.abs(anchor.h - box.h),
+      ) > 0.018
+    ) {
+      anchor = box;
+      start = now;
+    }
+    last = now;
+    const progress = Math.min(1, (now - start) / 900);
+    return {
+      box,
+      progress,
+      ready: progress === 1,
+      message: progress === 1 ? "Ready" : "Hold steady",
+    };
+  };
+}
+// Check for interior detail as well as an outline so empty rectangles and
+// out-of-focus surfaces cannot satisfy the automatic shutter.
+export function liveFrame(data: Uint8ClampedArray, w: number, h: number) {
+  const boxes = regions(data, w, h);
+  const b = boxes[0];
+  let strokes = 0;
+  if (boxes.length === 1) {
+    for (
+      let y = Math.ceil((b.y + b.h * 0.08) * h);
+      y < (b.y + b.h * 0.92) * h;
+      y += 2
+    )
+      for (
+        let x = Math.ceil((b.x + b.w * 0.08) * w);
+        x < (b.x + b.w * 0.92) * w;
+        x++
+      ) {
+        const k = 4 * (y * w + x) + 1;
+        if (Math.abs(data[k] - data[k + 4]) > 48) strokes++;
+      }
+  }
+  return { boxes, sharp: strokes > 65 && !softFocus(data, w, h) };
+}

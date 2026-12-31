@@ -59,7 +59,7 @@ export async function paddle(model: string, signal?: AbortSignal) {
         bitmap.close();
         c.width = c.height = 0;
       }
-      const soft = softFocus(rgba,width,height);
+      const soft = softFocus(rgba, width, height);
       const data = await request<OcrResult>({ width, height, rgba }, [
         rgba.buffer,
       ]);
@@ -112,7 +112,8 @@ export async function paddle(model: string, signal?: AbortSignal) {
       }
       const card = candidate(layout.fields, source, raw);
       card.interpreted = interpreted;
-      card.softFocus=soft;
+      card.readings = layout.readings;
+      card.softFocus = soft;
       card.confidence = confidence;
       card.employeeNumber = card.initialEmployeeNumber = layout.employeeNumber;
       card.engine = "PP-OCRv6 Tiny";

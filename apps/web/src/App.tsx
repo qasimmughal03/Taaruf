@@ -115,7 +115,10 @@ export function App() {
                 Lay one or two cards flat on a dark surface with space between
                 them. Keep all edges in view and avoid glare. Scan more photos
                 for a larger batch. English text recognition only. JPEG or PNG
-                up to 14 MB each.
+                up to 14 MB each.{" "}
+                {window.isSecureContext
+                  ? "For Live scan, hold one card steady until the shutter fires."
+                  : "Live scan needs HTTPS or localhost. Use Take photo on this connection."}
               </div>
             )}
             <Collect

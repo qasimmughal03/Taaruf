@@ -30,6 +30,8 @@ export type Source = { photo: Blob; crop: Blob; box: Box; turn: number };
 export type Candidate = {
   interpreted?: boolean;
   softFocus?: boolean;
+  readings?: { value: string; score: number }[];
+  sides?: { front: Candidate; back: Candidate };
   engine?: "PP-OCRv6 Tiny" | "Tesseract";
   // Review only, deliberately outside shareable and remembered Fields.
   employeeNumber?: string;
