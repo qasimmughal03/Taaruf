@@ -813,6 +813,8 @@ label:has(> .check-read) input {
   text-align: center;
 }
 .live progress {
+  display: block;
+  margin: 12px 0;
   width: 100%;
   height: 6px;
   accent-color: #62eac0;

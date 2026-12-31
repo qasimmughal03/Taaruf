@@ -441,13 +441,14 @@ export function Collect({
                   Possible duplicate. Compare before including both.
                 </p>
               )}
-              {(card.raw.match(/@/g)?.length ?? 0) > 1 && (
+              {!card.sides && (card.raw.match(/@/g)?.length ?? 0) > 1 && (
                 <p className="warn">
                   Multiple email addresses detected. Check for joined cards and
                   split the original photo if needed.
                 </p>
               )}
-              {card.employeeNumber === undefined &&
+              {!card.sides &&
+                card.employeeNumber === undefined &&
                 card.confidence !== undefined &&
                 card.confidence < 55 && (
                   <p className="warn">

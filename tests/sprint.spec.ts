@@ -90,6 +90,7 @@ test("front edits survive merging, resolving a conflict and removing the back", 
   });
   await page.getByText("Combine sides", { exact: true }).click();
   await expect(name).toHaveValue("Edited front");
+  await expect(page.getByText(/split the original photo/)).toHaveCount(0);
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(
     "robin@example.org",
   );
@@ -204,6 +205,11 @@ test("steady synthetic camera captures once and releases the stream", async ({
   await page.screenshot({
     path: "output/playwright/" + browserName + "-live.png",
   });
+  expect(
+    await page
+      .getByRole("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
   await page.getByLabel("Auto-capture").check();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Card 1 of 1")).toBeVisible();
