@@ -392,6 +392,9 @@ textarea {
 .cut input {
   padding: 0;
 }
+.review :is(input, select, textarea, button, summary) {
+  scroll-margin-block: 12px 104px;
+}
 .sticky {
   position: sticky;
   bottom: 0;

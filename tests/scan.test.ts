@@ -1,12 +1,138 @@
 import { it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { dimensions, regions } from "@taaruf/ocr/photos";
+import { dimensions, regions, softFocus } from "@taaruf/ocr/photos";
 import { readLayout } from "@taaruf/ocr/layout";
 
+import { candidate } from "@taaruf/shared/domain";
+import { vcards } from "@taaruf/shared/export";
+import { remember } from "@taaruf/shared/profile";
+import { makeReport, startMeasurement } from "@taaruf/shared/diagnostics";
 const line = (text: string, x = 0, y = 0, width = 135) => ({
   text,
   confidence: 96,
   bbox: { x0: x, y0: y, x1: x + width, y1: y + 20 },
+});
+it.each(["Pine Labs", "Juniper Collective"])(
+  "resolves an aligned %s badge header without absorbing margin text",
+  (company) => {
+    for (const interpreted of [false, true]) {
+      const lines = [
+        line(company, 90, 5, 185),
+        line("Avery Noor", 100, 180),
+        line("Site Engineer", 100, 213),
+        line(interpreted ? "Side Exit" : "Exit", 600, 185),
+        line("Employee ID", 30, 310),
+        line("01234", 30, 340),
+        line("Wing pass: Violet", 310, 310),
+      ].map((l, i) =>
+        interpreted && i === 2
+          ? {
+              ...l,
+              meaning: { kind: "title" as const, score: 0.8, margin: 0.2 },
+            }
+          : interpreted && i === 0
+            ? {
+                ...l,
+                meaning: { kind: "title" as const, score: 0.32, margin: 0.01 },
+              }
+            : l,
+      );
+      const { fields, employeeNumber } = readLayout(
+        lines.map((l) => l.text).join("\n"),
+        96,
+        lines,
+      );
+      expect(fields).toMatchObject({
+        name: "Avery Noor",
+        company,
+        title: "Site Engineer",
+        phones: [],
+      });
+      expect(employeeNumber).toBe("01234");
+      expect(fields.details).toContainEqual(
+        expect.objectContaining({ label: "Wing pass", value: "Violet" }),
+      );
+      expect(fields.details).toContainEqual(
+        expect.objectContaining({
+          value: interpreted ? "Side Exit" : "Exit",
+          uncertain: true,
+        }),
+      );
+      expect(JSON.stringify(fields.details)).not.toContain(company);
+    }
+  },
+);
+it("keeps a misread staff identifier private even if it looks like a phone", () => {
+  for (const label of ["Employee lD", "Staff 1D", "Employee ID"]) {
+    const raw = "Avery Noor\nSite Engineer\n" + label + "\n03001234567";
+    const { fields, employeeNumber } = readLayout(raw, 93, []);
+    expect(employeeNumber).toBe("03001234567");
+    expect(JSON.stringify(fields)).not.toContain(employeeNumber);
+    const card = {
+      ...candidate(fields),
+      employeeNumber,
+      initialEmployeeNumber: employeeNumber,
+      reviewed: true,
+      selected: true,
+    };
+    expect(vcards([card])).not.toMatch(/03001234567|TEL;/);
+    let saved = "";
+    remember(fields, true, {
+      setItem: (_, s) => {
+        saved = s;
+      },
+      getItem: () => null,
+      removeItem: () => {},
+    });
+    expect(saved).not.toContain(employeeNumber);
+  }
+});
+it("does not pick a company from competing headers", () => {
+  const result = readLayout(
+    "North Wind\nBright Cloud\nAvery Noor\nSite Engineer\nEmployee ID: 00189",
+    95,
+    [],
+  );
+  expect(result.fields.company).toBe("");
+  expect(result.employeeNumber).toBe("00189");
+});
+it("reports initial field presence and counts without labels or user edits", () => {
+  const raw = "Avery Noor\nSite Engineer\nEmployee ID: 00438\nOrbit lane: Blue";
+  const { fields, employeeNumber } = readLayout(raw, 93, []);
+  const card = {
+    ...candidate(fields),
+    initialEmployeeNumber: employeeNumber,
+    employeeNumber: "",
+    raw,
+  };
+  card.fields.details = [];
+  const report = makeReport(
+    startMeasurement("auto"),
+    "fields",
+    card,
+    "employee",
+  );
+  expect(report).toMatchObject({
+    version: 2,
+    hasEmployeeNumber: true,
+    additionalFields: 1,
+    affected: "employee",
+  });
+  expect(JSON.stringify(report)).not.toMatch(/00438|Blue|Orbit|Avery/);
+});
+it("warns on softened strokes but not sharp edges or blank paper", () => {
+  const w = 360,
+    h = 240;
+  const pixels = new Uint8ClampedArray(w * h * 4);
+  for (const ramp of [0, 1, 14]) {
+    for (let i = 0; i < w * h; i++) {
+      const x = (i % w) % 48;
+      pixels[i * 4 + 1] = ramp
+        ? 220 * Math.min(1, x / ramp, (48 - x) / ramp)
+        : 255;
+    }
+    expect(softFocus(pixels, w, h)).toBe(ramp === 14);
+  }
 });
 it("keeps printed labels even on the same line and preserves unknown text for review", () => {
   const result = readLayout("Bay: Aurora | Shard: 09\nQ-94", 92, []);

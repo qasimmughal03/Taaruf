@@ -63,6 +63,7 @@ The MiniLM step runs at most once per PaddleOCR reading. The arrows describe the
 - [App.tsx](../apps/web/src/App.tsx) holds separate scanners for Collect cards and My card. Each scanner owns its queue, current selection, edits and cancellation signal. A batch processes one crop at a time.
 - A region uses normalized top-left coordinates and dimensions within the resized original. OCR line boxes use pixels relative to the rotated crop. A full-frame region can mean that detection could not isolate the card. Preserve the original for manual recovery.
 - PaddleOCR uses PP-OCRv6 Tiny, OpenCV and ONNX Runtime Web. The page decodes the crop and transfers pixels to a worker. This avoids a dependency on worker canvas support in WebKit. Tesseract.js supplies an English backup. Both feed the same layout reader.
+- PaddleOCR samples contrast transitions before handing pixels to the worker. A soft crop shows a retake hint. Only the user can move an unassigned number into a phone field. Unknown labels, ID-like values and low-confidence guesses require review.
 - The review score for a scan is separate from OCR confidence. A high mean line score cannot prove that a word, digit or field assignment is correct. Never infer a missing digit from a plausible phone format.
 
 ### Field ownership and consent
@@ -88,4 +89,4 @@ The optional [diagnostic preview](../README.md#optional-phone-diagnostics) runs 
 1. Check whether the crop includes every edge and is upright. Compare the original and the OCR input on the device.
 2. Compare the visible text on the card with **Recognized text and fields on this phone**. A miss here points to image quality or recognition.
 3. If the text is correct, check label pairing, field assignment and which optional fields were selected. If the form is correct, compare an independently parsed download.
-4. Reproduce the shape of the failure with fictional text. A report exposes geometry and a few field-presence flags. It cannot verify spellings, the employee number, company logo text or custom values. Keep observations separate from hypotheses.
+4. Reproduce the shape of the failure with fictional text. Version 2 exposes geometry, an optional field category, original field-presence flags, a bounded additional-field count and a numeric-detail flag. Older formats fail validation. It cannot verify spellings, the employee number, company logo text or custom values. Keep observations separate from hypotheses.

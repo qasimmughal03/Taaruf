@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Activity, Send } from "lucide-react";
 import type { Candidate } from "@taaruf/shared/domain";
-import { issues, makeReport, type Measurement } from "@taaruf/shared/diagnostics";
+import {
+  affectedFields,
+  type AffectedField,
+  issues,
+  makeReport,
+  type Measurement,
+} from "@taaruf/shared/diagnostics";
 import { Picture } from "./Source";
 
 export function Diagnostics({
@@ -17,7 +23,11 @@ export function Diagnostics({
   const [state, set] = useState("");
   const [pending, sending] = useState(false);
   const [receipt, received] = useState("");
-  const report = issue ? makeReport(m, issue, card) : undefined;
+  const [affected, setAffected] = useState<AffectedField>("unspecified");
+  const askField = issue === "fields" || issue === "text";
+  const report = issue
+    ? makeReport(m, issue, card, askField ? affected : "unspecified")
+    : undefined;
   const source = card?.source;
   async function send() {
     if (!report || pending) return;
@@ -34,6 +44,12 @@ export function Diagnostics({
         redirect: "error",
         signal: stop.signal,
       });
+      if (res.status === 400) {
+        set(
+          "Report format not accepted. Check that your laptop and phone are on the same build.",
+        );
+        return;
+      }
       if (!res.ok) throw Error();
       const data = await res.json();
       if (!/^[0-9a-f]{8}$/.test(data.id)) throw Error();
@@ -112,6 +128,11 @@ export function Diagnostics({
                   <b>{k}</b> · {String(v)}
                 </p>
               ))}
+            {card.original.details?.map((d, i) => (
+              <p key={"detail" + i}>
+                <b>{d.label || "Unassigned"}</b> · {d.value}
+              </p>
+            ))}
             {card.original.phones.map((p, i) => (
               <p key={i}>
                 <b>{p.label}</b> · {p.value} {p.ext}
@@ -143,10 +164,26 @@ export function Diagnostics({
               ))}
             </select>
           </label>
+          {askField && (
+            <label>
+              Affected field (optional)
+              <select
+                value={affected}
+                onChange={(e) => setAffected(e.target.value as AffectedField)}
+              >
+                {Object.entries(affectedFields).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <p>
-            Only the issue and technical measurements go to your laptop over
-            Wi-Fi. Photos and contact text stay on this phone. Reports expire
-            after one hour.
+            Your laptop receives the issue, selected category, scan
+            measurements, field presence (including employee number), extra
+            field count and whether extras contain digits. Photos, text, labels
+            and values stay on this phone. Reports expire after one hour.
           </p>
           {report && (
             <details>
