@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:workspaces": "playwright test --config tests/workspaces.config.ts",
+    "phone:kit": "node tests/phone-kit.mjs",
     "fixtures": "node tests/fixtures.mjs",
     "verify": "node card-workflow/run.mjs verify"
   },

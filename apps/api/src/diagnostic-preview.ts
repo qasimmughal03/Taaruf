@@ -2,7 +2,11 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
-import { issues, type makeReport } from "@taaruf/shared/diagnostics";
+import {
+  affectedFields,
+  issues,
+  type makeReport,
+} from "@taaruf/shared/diagnostics";
 type Report = ReturnType<typeof makeReport>;
 const int = (n: unknown, max: number, min = 0) =>
   typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
@@ -12,6 +16,11 @@ const dims = (a: unknown) => row(a, 2, 8500) || row(a, 0, 0);
 const flag = (x: unknown) => typeof x === "boolean";
 // Validate every field, including nested arrays. No free text or binary attachments.
 const checks: Record<keyof Report, (x: unknown) => boolean> = {
+  version: (x) => x === 2,
+  affected: (x) => typeof x === "string" && Object.hasOwn(affectedFields, x),
+  hasEmployeeNumber: flag,
+  additionalFields: (x) => int(x, 100),
+  hasNumericDetail: flag,
   issue: (x) => typeof x === "string" && Object.hasOwn(issues, x),
   stage: (x) =>
     typeof x === "string" &&

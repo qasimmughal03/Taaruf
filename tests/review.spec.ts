@@ -1,4 +1,50 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+test("replace a name and download in three taps, with undo and isolated edits", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const picker = page.locator("input[multiple]");
+  await picker.setInputFiles("tests/images/single.png");
+  const name = page.getByLabel("Name or display label");
+  await expect(name).toHaveValue("Amber Birch");
+  await name.fill("Misread");
+  const save = page.getByRole("button", {
+    name: "Download contacts",
+    exact: true,
+  });
+  await page.setViewportSize({ width: 360, height: 420 });
+  for (const control of [page.getByLabel("Zoom in"), name, save]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+  const correct = async () => {
+    await page.getByText("Text from photo", { exact: true }).tap();
+    await page.getByRole("button", { name: "Amber Birch", exact: true }).tap();
+    await expect(name).toHaveValue("Amber Birch");
+  };
+  await correct();
+  await page.getByRole("button", { name: "Undo", exact: true }).tap();
+  await expect(name).toHaveValue("Misread");
+  await correct();
+  const file = page.waitForEvent("download");
+  await save.tap();
+  expect(readFileSync(await (await file).path(), "utf8")).toContain(
+    "FN:Amber Birch",
+  );
+  await page.getByText("Add photos").click();
+  await picker.setInputFiles("tests/images/single.png");
+  await expect(page.getByText("Card 2 of 2")).toBeVisible();
+  await name.fill("Neighbor");
+  await page.getByLabel("Previous card").click();
+  await page.getByText("Text from photo", { exact: true }).tap();
+  await page.getByRole("button", { name: "Cedar Works", exact: true }).tap();
+  await expect(name).toHaveValue("Cedar Works");
+  await page.getByText("All cards").click();
+  await expect(page.getByLabel("Include card 1")).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Neighbor/ })).toBeVisible();
+});
 test("mobile first use, errors, cancellation, duplicates and editing", async ({
   page,
   browserName,

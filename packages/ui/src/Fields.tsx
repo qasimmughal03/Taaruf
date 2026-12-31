@@ -64,6 +64,7 @@ export function Editor({
       {badge && (
         <>
           {field("title", "Job title")}
+          {field("company", "Company")}
           <label>
             Employee number
             <input
@@ -153,7 +154,7 @@ export function Editor({
         Add phone
       </button>
       {field("email", "Email")}
-      {field("company", "Company")}
+      {!badge && field("company", "Company")}
       {!badge && field("title", "Job title")}
       {collapseExtra ? (
         <details className="extra">

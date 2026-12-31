@@ -10,6 +10,18 @@ export const issues = {
   failure: "Scan failed",
   other: "Other",
 };
+export const affectedFields = {
+  unspecified: "Prefer not to say",
+  name: "Name",
+  company: "Company",
+  title: "Job title",
+  employee: "Employee number",
+  phone: "Phone",
+  email: "Email",
+  other: "Another field",
+  multiple: "Several fields",
+};
+export type AffectedField = keyof typeof affectedFields;
 export type Stage =
   "prepare" | "crop" | "load" | "recognize" | "complete" | "cancelled";
 export type Measurement = {
@@ -45,10 +57,16 @@ export function makeReport(
   m: Measurement,
   issue: keyof typeof issues,
   card?: Candidate,
+  affected: AffectedField = "unspecified",
 ) {
   const f = card?.original;
   const phones = f?.phones ?? [];
   return {
+    version: 2,
+    affected,
+    hasEmployeeNumber: !!card?.initialEmployeeNumber,
+    additionalFields: Math.min(100, f?.details?.length ?? 0),
+    hasNumericDetail: !!f?.details?.some((d) => /\d/.test(d.value)),
     issue,
     stage: m.stage,
     mode: m.mode,

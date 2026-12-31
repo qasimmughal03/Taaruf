@@ -28,9 +28,11 @@ The [models](models), [tests](tests), [engineering checks](card-workflow) and [t
 
 ## Scan and download
 
-Select **Take photo** or **Choose photos**. For one upright staff badge, check **Staff ID badge** first. That setting keeps the entire frame, reads an employee number beside or below its label, and puts the name and title first. The employee number is only for review. The app leaves that field out of contact files, profiles and reports.
+Select **Take photo** or **Choose photos**. For one upright staff badge, check **Staff ID badge** first. That setting keeps the entire frame, reads an employee number beside or below its label, and puts the name and title first. The employee number is only for review. The app leaves its value out of contact files, profiles and reports. An optional diagnostic report can indicate whether a number was found.
 
-Check the crop and edit fields in place. To fix a missing name, title, company or employee number, open **Text from photo**, select a field and tap the printed line. For a single card, **Download contacts** confirms the visible details and downloads the contact immediately. Open the file to import it on the phone. **Confirm card** lets you keep reviewing a batch or use Share back without downloading yet.
+Check the crop and edit fields in place. To fix a missing name, title, company or employee number, open **Text from photo**, select a field and tap the printed line. Name is the default. The edit applies immediately. Use **Undo** before making another change to restore the previous value. For a single card, **Download contacts** confirms the visible details and downloads the contact immediately. Open the file to import it on the phone. **Confirm card** lets you keep reviewing a batch or use Share back without downloading yet.
+
+If a crop looks blurred, retake it in good light and tap the text to focus. A number under an unfamiliar label can appear in **Additional fields**. When its format fits the selected country, compare it with the photo and choose **Use as phone** only if it is a phone number. This moves the original digits into a phone field. Verify its type before downloading.
 
 ### Fields discovered on the card
 
@@ -66,7 +68,7 @@ For a phone preview on trusted Wi-Fi, run `npm run build` and then `npm run prev
 
 Run `npm run diagnose -- --host <laptop-Wi-Fi-IPv4>` after building. On the same trusted network open `http://<laptop-Wi-Fi-IPv4>:4174/diagnostics`. Start with one photo and automatic cropping. Compare the outlined photo with the image the reader received. Inspect the text and extracted fields locally. Pick the issue and tap **Send report to laptop**. To isolate cropping problems, repeat the same photo with **Scan whole photo** enabled.
 
-Only the diagnostic preview and automated test server accept reports. Each report carries an issue category, processing stage, image dimensions, crop boxes, rotation, timing, confidence, text line geometry, digit counts and field presence. No filenames, photo pixels, contact values or raw OCR text go in the report. HTTP traffic is unencrypted. The preview keeps at most 12 reports in laptop memory for one hour or until the server stops. Clearing a phone scan removes the local copy and leaves an already sent report until expiry.
+Only the diagnostic preview and automated test server accept reports. Each report carries an issue category, processing stage, image dimensions, crop boxes, rotation, timing, confidence, text line geometry, digit counts and field presence. Version 2 adds an optional affected field category for text and field errors, an employee-number presence flag, the extra field count (capped at 100) and whether any extra value contains digits. These describe the original scan. They cannot identify the number or prove it was placed in a particular extra field. No filenames, photo pixels, custom labels, contact values or raw OCR text go in the report. The receiver rejects older formats. Rebuild, restart the preview and reload the phone before retesting. HTTP traffic is unencrypted. The preview keeps at most 12 reports in laptop memory for one hour or until the server stops. Clearing a phone scan removes the local copy and leaves an already sent report until expiry.
 
 Read reports on the serving laptop in PowerShell, substituting its address. Match the receipt code to `id`. Each box is left, top, width, height in thousandths of the photo. Each line is left, top, right, bottom in OCR input pixels, followed by confidence and digit count. The list is capped at 32 lines.
 
@@ -87,6 +89,8 @@ Run `node tests/compare.mjs` after building to repeat the separate, synthetic en
 - Downloading creates a file. Open it in Contacts and check import. Try individual files if batch import fails. Phone labels, extension handling and Unicode display can vary by importer. A valid mobile format cannot establish WhatsApp membership.
 
 ## HTTPS phone checklist
+
+Run `npm run phone:kit` from the root and open `output/phone-kit.html`. Print three A4 pages at 100%. Cut out the ten fictional cards on page one. Keep the answer key and pilot worksheet with the facilitator. Record the commit, OS and browser versions on the second page. Use pass, fail or blocked per step. Record sanitized findings in [evidence](card-workflow/EVIDENCE.md).
 
 All native checks below are **unverified** for both iPhone Safari and Android Chrome. Use an isolated device contact book and fictional printed cards. Do not send messages.
 

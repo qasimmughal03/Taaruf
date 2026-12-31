@@ -43,6 +43,25 @@ In a 360 px Chromium preview using a second fictional badge, the printed Branch,
 
 A generated 2268 × 4032 JPEG places an upright fictional card inside a portrait frame with no detectable edge contrast. The previous auto mode rotated it by 270° and missed both numbers. The revised full-frame path preserved 0° and returned both exact numbers, the name and the email in Chromium. A separate WebKit preview check verified the upright orientation, name and both numbers. These checks used the development card, outside the benchmark. The diagnostic report test also checks explicit sending, rejection of raw text and denial of remote browser reads.
 
+## Issue follow-up measurements
+
+**TF-001 and TF-002.** The initial layout test lost the name beside a margin caption. A misread staff label sent the number to the wrong field. In a separate generated portrait badge, a weak semantic guess initially suppressed the employer even though the printed text was read correctly. Chromium and WebKit now show the fictional employer, name, title, zero-prefixed ID and unfamiliar Wing pass value in their expected fields. Tests cover competing headers, one- and two-word captions, sender storage and vCard exclusion. The original phone report omitted text, so this cannot establish what was printed on the real badge.
+
+Version 2 diagnostic tests check the explicit tap, original ID presence, additional field metadata, optional affected category and rejection of raw text, invalid categories, invalid types and old versions. Only the phone displays the actual labels and values.
+
+**TF-003.** At 360 × 800 on the development single-card example with an incorrect name, replacing it from a recognized line and downloading took four taps on the previous build and three with inline Undo. Opening the line picker, picking the name and downloading are the three actions. A correct single card still takes one tap. Browser tests checked the corrected file, Undo, neighboring edits and invalidating confirmation. A 360 × 420 viewport simulated reduced space for a keyboard. Real keyboard behavior remains unverified.
+
+**TF-005.** On the synthetic blurred scene the crop included the printed lines. The reader damaged both labels and dropped a digit from the work number despite 92% mean confidence. The mobile digits were intact but appeared under an unfamiliar label. The app now flags soft text and lets the reviewer move a valid number into a phone field explicitly. The missing digit stays missing. New development examples cover blurred strokes, blank paper, a valid number under a custom label and a phone-shaped code that must stay separate.
+
+| Frozen scene | Exact phones before → after | Wrong phones shown | Cross-card matches | Selection to review before → after |
+| --- | --- | --- | --- | --- |
+| Dense ten | 20/20 → 20/20 | 0 → 0 | 0 → 0 | 20.46 s → 15.20 s |
+| Blur | 0/2 → 0/2 | 0 → 0 | 0 → 0 | 8.05 s → 4.93 s |
+
+The previous monorepo run and this run both returned 56/58 exact phone numbers and 28/29 emails over 29 synthetic cards before any manual edits. Timings are single desktop observations under different loads. They do not establish a speedup.
+
+**TF-004 and TF-006.** The [print kit](../README.md#https-phone-checklist) provides ten fictional cards, a separate answer key, native device checks and an ordered pilot worksheet. Physical iPhone Safari and Android Chrome tests remain blocked pending devices and an HTTPS test build. The pilot depends on verified native import and five volunteers. No participant results are recorded.
+
 ## Method and reproducibility
 
 - The generator in `tests/fixtures.mjs` uses seed 17091, synthetic contacts and example.org. Development uses layout 3. Layouts 0, 1 and 2 each have four distinct clean held-out cards. The images and separate manifest were fixed before OCR work. No held-out tuning. Run the tests against the checked-in bytes. Regenerating on another machine can change fonts and rasterization.

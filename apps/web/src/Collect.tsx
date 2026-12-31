@@ -10,7 +10,12 @@ import {
 } from "lucide-react";
 import { Artwork } from "@taaruf/ui/Artwork";
 import { Editor } from "@taaruf/ui/Fields";
-import { duplicate, problems, type Candidate } from "@taaruf/shared/domain";
+import {
+  duplicate,
+  numberInfo,
+  problems,
+  type Candidate,
+} from "@taaruf/shared/domain";
 import { Source } from "./Source";
 import type { Scanner } from "./useScanner";
 import { download } from "@taaruf/shared/export";
@@ -25,6 +30,8 @@ function PhotoText({
 }) {
   const [target, choose] = useState("name");
   const [notice, say] = useState("");
+  const [undo, setUndo] = useState<{ before: Candidate; after: Candidate }>();
+  const panel = useRef<HTMLDetailsElement>(null);
   const lines = card.raw
     .split(/\r?\n/)
     .map((s) => s.trim())
@@ -47,53 +54,135 @@ function PhotoText({
     const current = badge
       ? card.employeeNumber
       : card.fields[target as "name" | "title" | "company"];
-    if (
-      current &&
-      current !== line &&
-      !window.confirm("Replace the current value with this line?")
-    )
-      return;
-    update({
+    if (current === line) return;
+    const after = {
       ...card,
       reviewed: false,
       selected: false,
       ...(badge
         ? { employeeNumber: line }
         : { fields: { ...card.fields, [target]: line } }),
-    });
-    say("Field updated. Check it below.");
+    };
+    update(after);
+    setUndo({ before: card, after });
+    say("");
+    if (panel.current) {
+      panel.current.open = false;
+      panel.current.querySelector("summary")?.focus({ preventScroll: true });
+    }
   }
   return (
-    <details className="photo-lines">
-      <summary>Text from photo</summary>
-      <label htmlFor="photo-field">Fill a field from a line</label>
-      <select
-        id="photo-field"
-        value={target}
-        onChange={(e) => {
-          choose(e.target.value);
-          say("");
-        }}
-      >
-        <option value="name">Name</option>
-        <option value="title">Job title</option>
-        <option value="employeeNumber">Employee number</option>
-        <option value="company">Company</option>
-        <option value="custom">New field</option>
-      </select>
-      <p role="status">
-        {notice || "Tap a line to use it in the selected field."}
-      </p>
-      <div>
-        {lines.map((line, i) => (
-          <button key={i} dir="auto" onClick={() => useLine(line)}>
-            {line}
+    <>
+      <details ref={panel} className="photo-lines">
+        <summary>Text from photo</summary>
+        <label htmlFor="photo-field">Fill a field from a line</label>
+        <select
+          id="photo-field"
+          value={target}
+          onChange={(e) => {
+            choose(e.target.value);
+            say("");
+          }}
+        >
+          <option value="name">Name</option>
+          <option value="title">Job title</option>
+          <option value="employeeNumber">Employee number</option>
+          <option value="company">Company</option>
+          <option value="custom">New field</option>
+        </select>
+        <p role="status">
+          {notice || "Tap a line to use it in the selected field."}
+        </p>
+        <div>
+          {lines.map((line, i) => (
+            <button key={i} dir="auto" onClick={() => useLine(line)}>
+              {line}
+            </button>
+          ))}
+        </div>
+      </details>
+      {undo?.after === card && (
+        <div className="row spread hint" role="status">
+          Field updated
+          <button
+            onClick={() => {
+              update({ ...undo.before, reviewed: false, selected: false });
+              setUndo(undefined);
+            }}
+          >
+            Undo
           </button>
-        ))}
-      </div>
-    </details>
+        </div>
+      )}
+    </>
   );
 }
+
+function UnassignedNumbers({
+  card,
+  update,
+}: {
+  card: Candidate;
+  update: (card: Candidate) => void;
+}) {
+  const f = card.fields;
+  if (card.employeeNumber !== undefined) return null;
+  const details = f.details ?? [];
+  const options = details.filter((d) => {
+    if (
+      d.include ||
+      /\b(?:id|identifier|employee|badge|staff|code|account|cnic)\b/i.test(
+        d.label,
+      )
+    )
+      return false;
+    const phone = numberInfo(d.value, f.country);
+    return (
+      phone &&
+      !f.phones.some(
+        (p) => numberInfo(p.value, f.country)?.number === phone.number,
+      )
+    );
+  });
+  if (!options.length) return null;
+  return (
+    <div className="warn">
+      <strong>Check these digits against the photo</strong>
+      <p>
+        Only move a number from extra fields if it matches a phone number on the
+        card.
+      </p>
+      {options.map((d, i) => (
+        <div className="row spread" key={i}>
+          <span dir="auto">
+            {d.label} {d.value}
+          </span>
+          <button
+            aria-label={"Use " + d.value + " as phone"}
+            onClick={() =>
+              update({
+                ...card,
+                reviewed: false,
+                selected: false,
+                fields: {
+                  ...f,
+                  details: details.filter((item) => item !== d),
+                  phones: [
+                    ...f.phones,
+                    { value: d.value, ext: "", label: "Other" },
+                  ],
+                },
+              })
+            }
+          >
+            Use as phone
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Collect({
   scanner: s,
   mine = false,
@@ -332,13 +421,22 @@ export function Collect({
                     card, then tap Read crop.
                   </p>
                 )}
-              <p className="hint">
-                {card.employeeNumber !== undefined
-                  ? "Check the name, title and employee number."
-                  : !card.fields.email && !card.fields.phones.length
-                    ? "No clear contact details. Move closer or crop out the background."
-                    : "Check the digits, phone types and spelling."}
-              </p>
+              {card.softFocus && (
+                <p className="warn">
+                  Text looks blurred. Check the digits and labels. Retake the
+                  photo closer in good light and tap the text to focus.
+                </p>
+              )}
+              <UnassignedNumbers card={card} update={s.update} />
+              {!card.softFocus && (
+                <p className="hint">
+                  {card.employeeNumber !== undefined
+                    ? "Check the name, title and employee number."
+                    : !card.fields.email && !card.fields.phones.length
+                      ? "No clear contact details. Move closer or crop out the background."
+                      : "Check the digits, phone types and spelling."}
+                </p>
+              )}
               {card.raw && (
                 <PhotoText key={card.id} card={card} update={s.update} />
               )}

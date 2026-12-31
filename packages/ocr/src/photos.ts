@@ -1,6 +1,35 @@
 import type { Box, Source } from "@taaruf/shared/domain";
 import type { Measurement } from "@taaruf/shared/diagnostics";
 export const full = { x: 0, y: 0, w: 1, h: 1 };
+// Sample horizontal contrast transitions inside the crop, away from table
+// edges. A soft edge has no sharp step even across a high-contrast stroke.
+// This is only a retake hint. It never changes OCR values or export eligibility.
+export function softFocus(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+) {
+  let edges = 0,
+    sharp = 0;
+  const xMargin = Math.max(9, Math.floor(width * 0.06));
+  const yMargin = Math.floor(height * 0.06);
+  for (let y = yMargin; y < height - yMargin; y += 5) {
+    for (let x = xMargin; x < width - xMargin; x += 4) {
+      const i = (y * width + x) * 4 + 1;
+      const contrast = Math.abs(pixels[i - 32] - pixels[i + 32]);
+      if (contrast < 65) continue;
+      edges++;
+      for (let j = i - 32; j < i + 32; j += 4) {
+        if (Math.abs(pixels[j + 4] - pixels[j]) > contrast * 0.24) {
+          sharp++;
+          break;
+        }
+      }
+    }
+  }
+  return edges >= 60 && sharp / edges < 0.2;
+}
+
 function check(w: number, h: number) {
   if (!w || !h || w * h > 20000000 || Math.max(w, h) > 8500)
     throw Error("Choose a smaller photo, up to 20 megapixels.");

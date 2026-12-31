@@ -22,13 +22,11 @@ test("local language model reads a new occupation and the printed labels become 
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/diagnostics");
-  await page
-    .locator("input[multiple]")
-    .setInputFiles({
-      name: "fictional.png",
-      mimeType: "image/png",
-      buffer: c.toBuffer("image/png"),
-    });
+  await page.locator("input[multiple]").setInputFiles({
+    name: "fictional.png",
+    mimeType: "image/png",
+    buffer: c.toBuffer("image/png"),
+  });
   await expect(page.locator("[data-region]")).toBeVisible({ timeout: 60000 });
   await expect(page.getByText(/MiniLM helped/)).toBeVisible({ timeout: 2500 });
   await expect(page.getByLabel("Name or display label")).toHaveValue(
@@ -86,6 +84,52 @@ test("single card can be corrected and downloaded directly from review", async (
   expect(bytes).toContain("FN:Edited Label");
   await expect(page.getByText(/Open the downloaded file/)).toBeVisible();
 });
+test("a low scoring semantic guess cannot erase the printed badge organization", async ({
+  page,
+}) => {
+  const c = createCanvas(900, 1500),
+    ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, 900, 1500);
+  ctx.fillStyle = "#21436a";
+  ctx.textAlign = "center";
+  ctx.font = "bold 75px Arial";
+  ctx.fillText("Pine Labs", 450, 122);
+  ctx.fillStyle = "#d4dded";
+  ctx.fillRect(215, 195, 470, 500);
+  ctx.fillStyle = "#162a44";
+  ctx.font = "bold 56px Arial";
+  ctx.fillText("Avery Noor", 450, 815);
+  ctx.font = "45px Arial";
+  ctx.fillText("Site Engineer", 450, 883);
+  ctx.font = "36px Arial";
+  ctx.fillText("Employee ID", 220, 1050);
+  ctx.fillText("01234", 220, 1110);
+  ctx.fillText("Wing pass", 680, 1050);
+  ctx.fillText("Violet", 680, 1110);
+  ctx.font = "28px Arial";
+  ctx.fillText("Exit", 840, 820);
+  await page.goto("/diagnostics");
+  await page
+    .locator("input[multiple]")
+    .setInputFiles({
+      name: "fictional.png",
+      mimeType: "image/png",
+      buffer: c.toBuffer("image/png"),
+    });
+  await expect(page.getByText(/MiniLM helped/)).toBeVisible({ timeout: 60000 });
+  for (const [label, value] of [
+    ["Name or display label", "Avery Noor"],
+    ["Job title", "Site Engineer"],
+    ["Company", "Pine Labs"],
+    ["Employee number", "01234"],
+    ["Value for Wing pass", "Violet"],
+  ]) {
+    const field = page.getByLabel(label, { exact: true });
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue(value);
+  }
+});
 test("staff badge keeps name and role, separates the employee number from the year and excludes it from downloads and reports", async ({
   page,
 }) => {
@@ -131,8 +175,14 @@ test("staff badge keeps name and role, separates the employee number from the ye
   );
   await expect(page.locator('input[type="tel"]')).toHaveCount(0);
   await page.getByLabel("What went wrong?").selectOption("fields");
+  await page.getByLabel("Affected field (optional)").selectOption("employee");
   const pending = page.waitForRequest((r) => r.method() === "POST");
   await page.getByText("Send report to laptop").click();
+  expect((await pending).postDataJSON()).toMatchObject({
+    version: 2,
+    affected: "employee",
+    hasEmployeeNumber: true,
+  });
   expect((await pending).postData()).not.toMatch(
     /00438|Amber|Birch|Developer|Karachi/,
   );
@@ -252,6 +302,24 @@ test("diagnosis only shares bounded scan metrics after a tap", async ({
     validPhones: 2,
     hasEmail: true,
   });
+  expect(metrics).toMatchObject({
+    version: 2,
+    affected: "unspecified",
+    hasEmployeeNumber: false,
+  });
+  for (const override of [
+    { version: 1 },
+    { affected: "private" },
+    { additionalFields: 101 },
+    { hasEmployeeNumber: "private" },
+    { hasNumericDetail: 1 },
+  ]) {
+    const bad = await request.post("/__scan-report", {
+      headers: { origin: "http://127.0.0.1:4198" },
+      data: { ...metrics, ...override },
+    });
+    expect(bad.status()).toBe(400);
+  }
   expect(metrics.lines.length).toBeGreaterThan(0);
   expect(metrics.boxes).toHaveLength(1);
   const local = await request.get("/__scan-report", {
@@ -330,6 +398,41 @@ test("photograph to reviewed contact", async ({ page }) => {
   const card = new ICAL.Component(ICAL.parse(bytes));
   expect(card.getFirstPropertyValue("fn")).toBe("Amber Birch");
   expect(card.getAllProperties("tel")).toHaveLength(2);
+});
+test("unclear numeric labels require an explicit choice and never silently populate phones", async ({
+  page,
+}) => {
+  const c = createCanvas(1000, 560),
+    g = c.getContext("2d");
+  g.fillStyle = "white";
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#151933";
+  g.font = "bold 44px Arial";
+  [
+    "Carla Noon",
+    "Sales Director",
+    "Office line: 0300 1234567",
+    "Key code: 0300 7654321",
+    "carla@example.org",
+  ].forEach((s, i) => g.fillText(s, 60, 90 + i * 95));
+  await page.goto("/");
+  await page.getByLabel("Scan whole photo").check();
+  await page.locator("input[multiple]").setInputFiles({
+    name: "numbers.png",
+    mimeType: "image/png",
+    buffer: c.toBuffer("image/png"),
+  });
+  await expect(
+    page.getByText("Check these digits against the photo"),
+  ).toBeVisible();
+  await expect(page.locator("input[type=tel]")).toHaveCount(0);
+  const button = page.getByRole("button", { name: /Use .* as phone/ });
+  await expect(button).toHaveCount(1);
+  await button.click();
+  await expect(page.locator("input[type=tel]")).toHaveValue(/0300\s?1234567/);
+  await expect(page.getByLabel("Value for Key code")).toHaveValue(
+    /0300\s?7654321/,
+  );
 });
 test("two crops and recovery tools", async ({ page }) => {
   await page.goto("/");

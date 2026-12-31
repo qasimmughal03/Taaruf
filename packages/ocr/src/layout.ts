@@ -3,7 +3,7 @@ import { extract, type Fields } from "@taaruf/shared/domain";
 import { pairLines, recoverDetails, type Line } from "./discover";
 
 const staffLabel =
-  /^(?:(?:employee|staff|emp\.?|personnel|badge)\s*(?:i\.?\s*d\.?|no\.?|number|code|#)|id\s*(?:no\.?|number|code|#))(?=\s|[:.#-]|$)[. :#-]*/i;
+  /^(?:(?:employee|staff|emp\.?|personnel|badge)\s*(?:[il1]\.?\s*d\.?|no\.?|number|code|#)|id\s*(?:no\.?|number|code|#))(?=\s|[:.#-]|$)[. :#-]*/i;
 const badgeHeader = /^(?:staff|employee|identity|id) card$/i;
 const code = /^(?=[a-z\d./-]*\d)[a-z\d][a-z\d./-]{1,23}$/i;
 const year = /^(?:19|20)\d\d$/;
@@ -30,20 +30,27 @@ function employeeNumber(lines: Line[], label?: Line) {
 
 // A badge can have a logo, a portrait and two columns below the name.
 // Use only nearby, aligned lines as a pair. Leave ambiguous values for review.
-function badgeIdentity(lines: Line[], fields: Fields) {
+function aligned(l: Line, other: Line) {
+  const a = l.bbox,
+    b = other.bbox;
+  const h = Math.max(1, a.y1 - a.y0, b.y1 - b.y0);
+  return (
+    Math.abs(a.x0 - b.x0) <= h || Math.abs((a.x0 + a.x1 - b.x0 - b.x1) / 2) <= h
+  );
+}
+function badgeIdentity(lines: Line[], fields: Fields, standardLines: string[]) {
   const above = lines.slice().sort((a, b) => a.bbox.y0 - b.bbox.y0);
+  const explicitName = standardLines.some((s) =>
+    /^(?:(?:full|employee) )?name:/i.test(s),
+  );
   for (let i = above.length - 1; i > 0; i--) {
-    const role = above[i],
-      name = above[i - 1];
+    const role = above[i];
+    const name = above.slice(0, i).findLast((l) => aligned(l, role));
+    if (!name) continue;
     const a = name.bbox,
       b = role.bbox;
     const h = Math.max(1, a.y1 - a.y0, b.y1 - b.y0);
     if (b.y0 < a.y1 - h * 0.2 || b.y0 - a.y1 > h * 2.5) continue;
-    if (
-      Math.abs(a.x0 - b.x0) > h &&
-      Math.abs((a.x0 + a.x1 - b.x0 - b.x1) / 2) > h
-    )
-      continue;
     const n = clean(name),
       t = clean(role);
     if (
@@ -61,8 +68,38 @@ function badgeIdentity(lines: Line[], fields: Fields) {
       )
     )
       continue;
-    if (!fields.name || fields.name === t) fields.name = n;
-    if (fields.name === n) fields.title ||= t;
+    // Reading order alone can place an unrelated two-word caption immediately
+    // before the title. Prefer the aligned name without replacing a printed label.
+    const inMargin = above.some(
+      (l) => l.text === fields.name && !aligned(l, role),
+    );
+    if (!explicitName && (!fields.name || fields.name === t || inMargin))
+      fields.name = n;
+    if (fields.name === n) {
+      fields.title ||= t;
+      // A single aligned masthead above a complete identity can supply the
+      // organization. Competing captions and marginal text stay editable.
+      const headings = above.filter(
+        (l) => l.bbox.y1 <= a.y0 && aligned(l, name),
+      );
+      if (!fields.company && headings.length === 1) {
+        const heading = headings[0];
+        if (
+          /^[\p{L}\p{M} .&'’()-]{3,80}$/u.test(heading.text) &&
+          heading.text.includes(" ") &&
+          heading.text !== t &&
+          heading.text !== n &&
+          !(
+            heading.meaning &&
+            heading.meaning.score >= 0.43 &&
+            heading.meaning.margin >= 0.065 &&
+            ["heading", "location", "title"].includes(heading.meaning.kind)
+          ) &&
+          !fields.address.includes(heading.text)
+        )
+          fields.company = heading.text;
+      }
+    }
     return;
   }
 }
@@ -74,13 +111,11 @@ export function readLayout(
   forceBadge = false,
 ) {
   if (!lines.length)
-    lines = text
-      .split(/\r?\n/)
-      .map((text, i) => ({
-        text,
-        confidence,
-        bbox: { x0: 0, y0: i * 30, x1: 100, y1: i * 30 + 20 },
-      }));
+    lines = text.split(/\r?\n/).map((text, i) => ({
+      text,
+      confidence,
+      bbox: { x0: 0, y0: i * 30, x1: 100, y1: i * 30 + 20 },
+    }));
   lines = lines.map((l) => ({ ...l, text: clean(l) })).filter((l) => l.text);
   const reliable = lines.filter((l) => l.confidence >= 65);
   const label = lines.find((l) => staffLabel.test(clean(l)));
@@ -125,7 +160,7 @@ export function readLayout(
     ].join("\n");
   }
   const fields = extract(contactText(content));
-  if (badge) badgeIdentity(header, fields);
+  if (badge) badgeIdentity(header, fields, standardLines);
   if (confidence < 55 && !badge) {
     const clear = extract(
       contactText(content.filter((l) => l.confidence >= 65)),

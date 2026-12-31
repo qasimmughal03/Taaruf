@@ -8,18 +8,22 @@ Pick the highest priority ready task you can verify. Search GitHub for the ID be
 
 The maintainer should verify that shared `main` includes the app, lockfile, model files and licenses, test fixtures, workflow and team docs. Follow [local setup](../README.md#local-setup) from a fresh checkout and run `npm run verify`. A source archive works for local evaluation. Use the shared Git history for pull requests.
 
-## Work that can start together
+## GitHub tracking
 
-| Priority | Task | Main area | Dependency |
+[Badge fields #1](https://github.com/qasimmughal03/Taaruf/issues/1) · [Diagnostics #2](https://github.com/qasimmughal03/Taaruf/issues/2) · [Review #3](https://github.com/qasimmughal03/Taaruf/issues/3) · [Native import #4](https://github.com/qasimmughal03/Taaruf/issues/4) · [Missed digits #5](https://github.com/qasimmughal03/Taaruf/issues/5) · [Pilot #6](https://github.com/qasimmughal03/Taaruf/issues/6)
+
+## Implementation and remaining checks
+
+| Priority | Task | Main area | Evidence or remaining dependency |
 | --- | --- | --- | --- |
-| P0 | [TF-001 · Fix badge field assignment](#tf-001) | Layout and field discovery | Ready |
-| P1 | [TF-002 · Explain missing scan fields](#tf-002) | Diagnostic reports | Ready |
-| P1 | [TF-003 · Reduce correction steps](#tf-003) | Mobile review | Ready |
+| P0 | [TF-001 · Fix badge field assignment](#tf-001) | Layout and field discovery | [Badge regressions](../card-workflow/EVIDENCE.md#issue-follow-up-measurements) |
+| P1 | [TF-002 · Explain missing scan fields](#tf-002) | Diagnostic reports | [Report tests](../tests/scan.spec.ts) |
+| P1 | [TF-003 · Reduce correction steps](#tf-003) | Mobile review | [Correction tests](../tests/review.spec.ts) · Check physical keyboards in TF-004 |
 | P1 | [TF-004 · Check native contact import](#tf-004) | Device testing | HTTPS test build and phones |
-| P2 | [TF-005 · Investigate missed digits](#tf-005) | Image quality and OCR | Ready |
+| P2 | [TF-005 · Investigate missed digits](#tf-005) | Image quality and OCR | [Measured limitation and recovery](../card-workflow/EVIDENCE.md#issue-follow-up-measurements) |
 | P2 | [TF-006 · Measure ten-card completion](#tf-006) | Usability study | TF-004 and five volunteers |
 
-TF-001 and TF-002 can use the same fictional example. Coordinate changes to `Candidate` before editing [domain.ts](../packages/shared/src/domain.ts). TF-003 can use synthetic review data while the reader changes. TF-004 can test the current build in parallel. Record the revision tested.
+Next, record the revision for TF-004 and check both platforms with the [print kit](../README.md#https-phone-checklist). Keep TF-006 blocked until the native imports have passed. Acceptance criteria below remain available for regression checks.
 
 ## TF-001
 
@@ -49,7 +53,7 @@ Use [readLayout](../packages/ocr/src/layout.ts) with fictional lines. Put “Pin
 
 ## TF-004
 
-**Verify actual contact import.** Split the [HTTPS phone checklist](../README.md#https-phone-checklist) by platform on one issue.
+**Verify actual contact import.** Generate the three printable sheets with `npm run phone:kit`. Split the [HTTPS phone checklist](../README.md#https-phone-checklist) by platform on one issue.
 
 - [ ] Record iPhone Safari and Android Chrome versions, revision and pass, fail or blocked for each step. Use isolated contact books and fictional cards. Cancel any draft before sending.
 - [ ] Check imported counts, exact digits, extensions, Unicode, deselection and individual file fallback. Remove test data. Record anonymized results in [evidence](../card-workflow/EVIDENCE.md) and update the README status.
@@ -63,7 +67,7 @@ Use [readLayout](../packages/ocr/src/layout.ts) with fictional lines. Put “Pin
 
 ## TF-006
 
-**Measure whether scanning saves time.** Follow the [five-person pilot](../README.md#five-person-pilot) after native import is verified.
+**Measure whether scanning saves time.** Use the unmodified ten cards and worksheet from `npm run phone:kit`. Follow the [five-person pilot](../README.md#five-person-pilot) after native import is verified.
 
 - [ ] Run both methods with the same fictional cards and record completion, time, corrections and wrong digits by participant code. Include incomplete attempts.
 - [ ] Publish only anonymized results and limitations in [evidence](../card-workflow/EVIDENCE.md). Convert the largest observed obstacle into a reproducible follow-up.
