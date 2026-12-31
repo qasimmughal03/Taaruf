@@ -14,17 +14,20 @@ const countries = getCountries().sort((a, b) =>
 );
 export function Editor({
   fields: f,
+  readings,
   onChange,
   badge,
   compact = false,
   mine = false,
 }: {
   fields: Fields;
+  readings?: { value: string; score: number }[];
   compact?: boolean;
   badge?: { number: string; edit: (number: string) => void };
   onChange: (f: Fields) => void;
   mine?: boolean;
 }) {
+  const [extensions, setExtensions] = useState<number[]>([]);
   const [collapseExtra] = useState(() => compact && !f.address && !f.website);
   const change = (patch: Partial<Fields>) => onChange({ ...f, ...patch });
   function phone(i: number, partial: Partial<Phone>) {
@@ -32,11 +35,28 @@ export function Editor({
       phones: f.phones.map((p, j) => (i === j ? { ...p, ...partial } : p)),
     });
   }
+  function confidence(value: string, threshold = 85) {
+    if (!value || !readings) return null;
+    const scores = readings
+      .filter((r) => r.value === value)
+      .map((r) => r.score);
+    if (!scores.length) return null;
+    const score = Math.min(...scores);
+    return score < threshold ? (
+      <span
+        className="check-read"
+        title="OCR line confidence. Compare with the photo."
+      >
+        Check · {score}%
+      </span>
+    ) : null;
+  }
   function field(
     key: Exclude<keyof Fields, "phones" | "country" | "details">,
     label: string,
   ) {
     const props = {
+      "aria-label": label,
       value: f[key],
       dir: "auto",
       onChange: (e: { target: { value: string } }) =>
@@ -44,7 +64,7 @@ export function Editor({
     };
     return (
       <label>
-        {label}
+        {label} {confidence(f[key])}
         {key === "address" || key === "services" ? (
           <textarea {...props} />
         ) : (
@@ -66,8 +86,9 @@ export function Editor({
           {field("title", "Job title")}
           {field("company", "Company")}
           <label>
-            Employee number
+            Employee number {confidence(badge.number, 95)}
             <input
+              aria-label="Employee number"
               autoComplete="off"
               value={badge.number}
               onChange={(e) => badge.edit(e.target.value)}
@@ -81,28 +102,38 @@ export function Editor({
       )}
     </>
   );
+  const country = (
+    <label>
+      Local numbers use
+      <select
+        value={f.country}
+        onChange={(e) =>
+          change({ country: e.target.value as Fields["country"] })
+        }
+      >
+        {countries.map((c) => (
+          <option key={c} value={c}>
+            {names.of(c)} (+{getCountryCallingCode(c)})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   const contacts = (
     <>
-      <label>
-        Local numbers use
-        <select
-          value={f.country}
-          onChange={(e) =>
-            change({ country: e.target.value as Fields["country"] })
-          }
-        >
-          {countries.map((c) => (
-            <option key={c} value={c}>
-              {names.of(c)} (+{getCountryCallingCode(c)})
-            </option>
-          ))}
-        </select>
-      </label>
+      {compact && !badge && (
+        <div className="identity-fields">
+          {field("company", "Company")}
+          {field("title", "Job title")}
+        </div>
+      )}
+      {!compact && country}
       {f.phones.map((p, i) => (
         <div key={i} className="phone">
           <label className="wide">
-            Phone {i + 1}
+            Phone {i + 1} {confidence(p.value, 95)}
             <input
+              aria-label={"Phone " + (i + 1)}
               type="tel"
               value={p.value}
               onChange={(e) => phone(i, { value: e.target.value })}
@@ -125,14 +156,24 @@ export function Editor({
               ))}
             </select>
           </label>
-          <label>
-            Extension
-            <input
-              inputMode="numeric"
-              value={p.ext}
-              onChange={(e) => phone(i, { ext: e.target.value })}
-            />
-          </label>
+          {!compact || p.ext || extensions.includes(i) ? (
+            <label>
+              Extension
+              <input
+                inputMode="numeric"
+                value={p.ext}
+                onChange={(e) => phone(i, { ext: e.target.value })}
+              />
+            </label>
+          ) : (
+            <button
+              className="extension"
+              aria-label={"Add extension to phone " + (i + 1)}
+              onClick={() => setExtensions([...extensions, i])}
+            >
+              + Ext.
+            </button>
+          )}
           <button
             aria-label="Remove phone"
             onClick={() =>
@@ -154,8 +195,14 @@ export function Editor({
         Add phone
       </button>
       {field("email", "Email")}
-      {!badge && field("company", "Company")}
-      {!badge && field("title", "Job title")}
+      {compact && (
+        <details className="extra">
+          <summary>Number region · {f.country}</summary>
+          {country}
+        </details>
+      )}
+      {!compact && !badge && field("company", "Company")}
+      {!compact && !badge && field("title", "Job title")}
       {collapseExtra ? (
         <details className="extra">
           <summary>Website and address</summary>

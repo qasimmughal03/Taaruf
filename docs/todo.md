@@ -12,6 +12,39 @@ The maintainer should verify that shared `main` includes the app, lockfile, mode
 
 [Badge fields #1](https://github.com/qasimmughal03/Taaruf/issues/1) · [Diagnostics #2](https://github.com/qasimmughal03/Taaruf/issues/2) · [Review #3](https://github.com/qasimmughal03/Taaruf/issues/3) · [Native import #4](https://github.com/qasimmughal03/Taaruf/issues/4) · [Missed digits #5](https://github.com/qasimmughal03/Taaruf/issues/5) · [Pilot #6](https://github.com/qasimmughal03/Taaruf/issues/6)
 
+## Feature roadmap
+
+[Sprint 1](https://github.com/qasimmughal03/Taaruf/milestone/1) groups seven issues into five deliverables. The links below contain acceptance checks, dependencies and ownership. Future work that involves storage, publishing or third-party services needs a separate consent and data design. Live scans and QR generation stay on the device.
+
+| Issue | Outcome | Group |
+| --- | --- | --- |
+| [TF-007 · #8](https://github.com/qasimmughal03/Taaruf/issues/8) | Detect card boundaries in a live camera preview | Sprint 1 |
+| [TF-008 · #9](https://github.com/qasimmughal03/Taaruf/issues/9) | Capture a stable, focused card automatically | Sprint 1 |
+| [TF-009 · #10](https://github.com/qasimmughal03/Taaruf/issues/10) | Improve OCR and context-aware field extraction | Sprint 1 |
+| [TF-010 · #11](https://github.com/qasimmughal03/Taaruf/issues/11) | Flag uncertain fields during review | Sprint 1 |
+| [TF-011 · #12](https://github.com/qasimmughal03/Taaruf/issues/12) | Combine front and back scans into one contact | Sprint 1 |
+| [TF-012 · #13](https://github.com/qasimmughal03/Taaruf/issues/13) | Read Urdu and Arabic visiting cards | Capture |
+| [TF-013 · #14](https://github.com/qasimmughal03/Taaruf/issues/14) | Correct perspective on angled card photos | Capture |
+| [TF-014 · #15](https://github.com/qasimmughal03/Taaruf/issues/15) | Save and search contact history with consent | Contacts |
+| [TF-015 · #16](https://github.com/qasimmughal03/Taaruf/issues/16) | Find and merge duplicates across sessions | Contacts |
+| [TF-016 · #17](https://github.com/qasimmughal03/Taaruf/issues/17) | Organize saved contacts with tags and categories | Contacts |
+| [TF-017 · #18](https://github.com/qasimmughal03/Taaruf/issues/18) | Add private meeting notes to a contact | Contacts |
+| [TF-018 · #19](https://github.com/qasimmughal03/Taaruf/issues/19) | Export selected contacts as CSV and Excel files | Contacts |
+| [TF-019 · #20](https://github.com/qasimmughal03/Taaruf/issues/20) | Save reviewed contacts to Google Contacts | Contacts |
+| [TF-020 · #21](https://github.com/qasimmughal03/Taaruf/issues/21) | Offer optional encrypted cloud backup and restore | Contacts |
+| [TF-021 · #22](https://github.com/qasimmughal03/Taaruf/issues/22) | Share a personal digital contact card by QR code | Sprint 1 |
+| [TF-022 · #23](https://github.com/qasimmughal03/Taaruf/issues/23) | Publish a revocable profile link | Sharing |
+| [TF-023 · #24](https://github.com/qasimmughal03/Taaruf/issues/24) | Customize WhatsApp introduction templates | Sharing |
+| [TF-024 · #25](https://github.com/qasimmughal03/Taaruf/issues/25) | Add LinkedIn and social profile links | Sharing |
+| [TF-025 · #26](https://github.com/qasimmughal03/Taaruf/issues/26) | Switch between personal and business identities | Sharing |
+| [TF-026 · #27](https://github.com/qasimmughal03/Taaruf/issues/27) | Set follow-up reminders for saved contacts | Sharing |
+| [TF-027 · #28](https://github.com/qasimmughal03/Taaruf/issues/28) | Share an address book with a team | Teams |
+| [TF-028 · #29](https://github.com/qasimmughal03/Taaruf/issues/29) | Support rapid scanning at exhibitions and conferences | Teams |
+| [TF-029 · #30](https://github.com/qasimmughal03/Taaruf/issues/30) | Connect approved contacts to a CRM | Teams |
+| [TF-030 · #31](https://github.com/qasimmughal03/Taaruf/issues/31) | Review bulk contact enrichment suggestions | Teams |
+| [TF-031 · #32](https://github.com/qasimmughal03/Taaruf/issues/32) | Manage team roles and permissions | Teams |
+| [TF-032 · #33](https://github.com/qasimmughal03/Taaruf/issues/33) | Simplify the mobile scan review screen | Sprint 1 |
+
 ## Implementation and remaining checks
 
 | Priority | Task | Main area | Evidence or remaining dependency |

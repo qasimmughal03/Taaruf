@@ -1,9 +1,13 @@
 import { it, expect } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Editor } from "@taaruf/ui/Fields";
 import { readFileSync } from "node:fs";
-import { dimensions, regions, softFocus } from "@taaruf/ocr/photos";
+import { dimensions, regions, softFocus, frameGuide } from "@taaruf/ocr/photos";
 import { readLayout } from "@taaruf/ocr/layout";
 
-import { candidate } from "@taaruf/shared/domain";
+import { candidate, blank } from "@taaruf/shared/domain";
+import { combineSides } from "@taaruf/shared/sides";
 import { vcards } from "@taaruf/shared/export";
 import { remember } from "@taaruf/shared/profile";
 import { makeReport, startMeasurement } from "@taaruf/shared/diagnostics";
@@ -238,4 +242,106 @@ it("finds two light cards and preserves full frame for an uncertain boundary", (
     if (y < 180 || y > 220)
       pixels.fill(255, 4 * (300 * y + 12), 4 * (300 * y + 288));
   expect(regions(pixels, 300, 400)).toHaveLength(2);
+});
+
+it("reassembles adjacent OCR fragments only with matching context and retains the weakest score", () => {
+  const lines = [
+    line("Mobile: 0300", 5, 10, 120),
+    { ...line("1234567", 131, 12, 97), confidence: 76 },
+    line("ivy@", 5, 61, 45),
+    line("example.org", 55, 60, 120),
+    line("Desk token: 0091", 5, 110),
+    line("1234567", 450, 110),
+  ];
+  const result = readLayout(lines.map((l) => l.text).join("\n"), 96, lines);
+  expect(result.fields.phones.map((p) => p.value)).toEqual(["0300 1234567"]);
+  expect(result.fields.email).toBe("ivy@example.org");
+  expect(result.readings).toContainEqual({ value: "0300 1234567", score: 76 });
+  expect(result.fields.details).toContainEqual(
+    expect.objectContaining({ label: "Desk token", value: "0091" }),
+  );
+});
+it("never completes an ID or combines numbers from unrelated columns", () => {
+  const lines = [
+    line("Mobile: 0300", 0, 0),
+    line("1234567", 450, 0),
+    line("Employee ID: 0300", 0, 60),
+    line("1245867", 140, 60),
+  ];
+  const result = readLayout("", 92, lines);
+  expect(result.employeeNumber).toBe("0300");
+  expect(result.fields.phones).toHaveLength(0);
+});
+it("waits for a full, sharp, stable card and resets on motion or multiple cards", () => {
+  const box = { x: 0.12, y: 0.25, w: 0.76, h: 0.5 };
+  const step = frameGuide();
+  expect(step([box], true, 0).ready).toBe(false);
+  for (let t = 150; t <= 900; t += 150) step([box], true, t);
+  expect(step([box], true, 1050).ready).toBe(true);
+  expect(step([{ ...box, x: 0.18 }], true, 1200).ready).toBe(false);
+  expect(step([box], false, 1350).ready).toBe(false);
+  expect(step([box, box], true, 1500).ready).toBe(false);
+  expect(step([{ ...box, x: 0 }], true, 2400).ready).toBe(false);
+});
+it("combines both sides only once while preserving edits, ID privacy and normalized numbers", () => {
+  const front = candidate({
+    ...blank(),
+    name: "Old",
+    phones: [{ label: "Mobile", value: "03001234567", ext: "" }],
+  });
+  front.fields.name = "Corrected";
+  front.reviewed = true;
+  const back = candidate({
+    ...blank(),
+    name: "Other",
+    company: "Desk Group",
+    phones: [{ label: "Other", value: "+92 300 1234567", ext: "" }],
+    details: [{ label: "Zone", value: "Blue", include: true }],
+  });
+  back.employeeNumber = "00821";
+  const cleared = {
+    ...front,
+    employeeNumber: "",
+    initialEmployeeNumber: "0100",
+  };
+  expect(combineSides(cleared, back, new Set()).employeeNumber).toBe("");
+  expect(
+    combineSides(cleared, back, new Set(["employeeNumber"])).employeeNumber,
+  ).toBe("00821");
+  const merged = combineSides(front, back, new Set());
+  expect(merged.fields.name).toBe("Corrected");
+  expect(merged.fields.company).toBe("Desk Group");
+  expect(merged.fields.phones).toHaveLength(1);
+  expect(merged.reviewed).toBe(false);
+  expect(merged.sides?.front.fields).toEqual(front.fields);
+  expect(combineSides(front, back, new Set(["name"])).fields.name).toBe(
+    "Other",
+  );
+  const text = vcards([{ ...merged, selected: true, reviewed: true }]);
+  expect(text).not.toMatch(/00821|Blue|Old|Other/);
+  expect(text.match(/BEGIN:VCARD/g)).toHaveLength(1);
+});
+
+it("shows only weak readings and removes the cue after a correction", () => {
+  const render = (value: string) =>
+    renderToStaticMarkup(
+      createElement(Editor, {
+        fields: {
+          ...blank(),
+          name: "Ivy Lane",
+          company: "Coast Lab",
+          phones: [{ value, label: "Mobile", ext: "" }],
+        },
+        compact: true,
+        readings: [
+          { value: "Ivy Lane", score: 96 },
+          { value: "03001234567", score: 91 },
+        ],
+        onChange: () => {},
+      }),
+    );
+  const before = render("03001234567");
+  expect(before.match(/check-read/g)).toHaveLength(1);
+  expect(before).toContain("Check · 91%");
+  expect(render("03001234568")).not.toContain("check-read");
 });

@@ -8,6 +8,9 @@ import {
   ChevronRight,
   Download,
 } from "lucide-react";
+import { LiveCamera } from "./LiveCamera";
+import { BackReview, BothPhotos, SidePicker } from "./TwoSides";
+import { ScanLine } from "lucide-react";
 import { Artwork } from "@taaruf/ui/Artwork";
 import { Editor } from "@taaruf/ui/Fields";
 import {
@@ -199,6 +202,7 @@ export function Collect({
     album = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState("");
   const [drag, setDrag] = useState(false);
+  const [live, setLive] = useState(false);
   const [whole, setWhole] = useState(false);
   const [badge, setBadge] = useState(false);
   const count = useRef<HTMLElement>(null);
@@ -255,11 +259,26 @@ export function Collect({
       ))}
     </>
   );
+  const canLive =
+    window.isSecureContext &&
+    typeof navigator.mediaDevices?.getUserMedia === "function";
   const buttons = (
     <>
+      {canLive && (
+        <button
+          className="primary live-launch"
+          onClick={() => {
+            setNotice("");
+            setLive(true);
+          }}
+        >
+          <ScanLine />
+          Live scan
+        </button>
+      )}
       <div className="row actions">
         <button
-          className="primary"
+          className={canLive ? "outline" : "primary"}
           onClick={() => {
             setNotice("No camera? Use Choose photos to open your library.");
             camera.current?.click();
@@ -298,6 +317,15 @@ export function Collect({
   return (
     <>
       {inputs}
+      {live && (
+        <LiveCamera
+          onClose={() => setLive(false)}
+          onCapture={(file) => {
+            setLive(false);
+            void s.scan([file], whole || badge, badge);
+          }}
+        />
+      )}
       {s.diagnose && !busy && !card && !s.failed && (
         <p className="hint">
           <strong>Diagnostic mode</strong> · Scan one card, check its boundaries
@@ -345,6 +373,8 @@ export function Collect({
           {buttons}
           <small className="dragline">or drag and drop photos here</small>
         </div>
+      ) : card && s.pendingBack ? (
+        <BackReview front={card} back={s.pendingBack} s={s} />
       ) : card ? (
         <div key={card.id}>
           <div className={"row spread" + (direct ? " single-nav" : "")}>
@@ -368,40 +398,44 @@ export function Collect({
             <button onClick={() => select("")}>All cards</button>
           </div>
           <div className="review">
-            {card.source && (
-              <Source
-                source={card.source}
-                count={
-                  cards.filter((c) => c.source?.photo === card.source?.photo)
-                    .length
-                }
-                retry={(boxes, turn, add) => {
-                  if (
-                    !add &&
-                    (JSON.stringify(card.fields) !==
-                      JSON.stringify(card.original) ||
-                      card.employeeNumber !== card.initialEmployeeNumber) &&
-                    !window.confirm(
-                      "Replace your edits on this card with a fresh scan?",
+            {card.sides ? (
+              <BothPhotos card={card} update={s.update} />
+            ) : (
+              card.source && (
+                <Source
+                  source={card.source}
+                  count={
+                    cards.filter((c) => c.source?.photo === card.source?.photo)
+                      .length
+                  }
+                  retry={(boxes, turn, add) => {
+                    if (
+                      !add &&
+                      (JSON.stringify(card.fields) !==
+                        JSON.stringify(card.original) ||
+                        card.employeeNumber !== card.initialEmployeeNumber) &&
+                      !window.confirm(
+                        "Replace your edits on this card with a fresh scan?",
+                      )
                     )
-                  )
-                    return;
-                  void s.scan(
-                    [
-                      {
-                        photo: card.source!.photo,
-                        boxes,
-                        turn,
-                        replace: add ? undefined : card.id,
-                      },
-                    ],
-                    false,
-                    card.employeeNumber !== undefined,
-                  );
-                }}
-              />
+                      return;
+                    void s.scan(
+                      [
+                        {
+                          photo: card.source!.photo,
+                          boxes,
+                          turn,
+                          replace: add ? undefined : card.id,
+                        },
+                      ],
+                      false,
+                      card.employeeNumber !== undefined,
+                    );
+                  }}
+                />
+              )
             )}
-            <div>
+            <div className="review-body">
               {same && (
                 <p className="warn">
                   Possible duplicate. Compare before including both.
@@ -437,11 +471,15 @@ export function Collect({
                       : "Check the digits, phone types and spelling."}
                 </p>
               )}
-              {card.raw && (
-                <PhotoText key={card.id} card={card} update={s.update} />
-              )}
+              <div className="review-actions">
+                {card.raw && (
+                  <PhotoText key={card.id} card={card} update={s.update} />
+                )}
+                {!card.sides && <SidePicker scan={s.scanBack} />}
+              </div>
               <Editor
                 compact
+                readings={card.readings}
                 fields={card.fields}
                 badge={
                   card.employeeNumber !== undefined
@@ -467,8 +505,14 @@ export function Collect({
                   })
                 }
               />
+              {card.measurement && card.sides && (
+                <p className="hint">Diagnostics cover the front photo only.</p>
+              )}
               {card.measurement && (
-                <Diagnostics card={card} measurement={card.measurement} />
+                <Diagnostics
+                  card={card.sides?.front ?? card}
+                  measurement={card.measurement}
+                />
               )}
               {!card.raw && <p>No readable text</p>}
               <button

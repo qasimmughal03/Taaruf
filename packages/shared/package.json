@@ -8,6 +8,7 @@
     "./domain": "./src/domain.ts",
     "./export": "./src/export.ts",
     "./profile": "./src/profile.ts",
+    "./sides": "./src/sides.ts",
     "./reply": "./src/reply.ts"
   },
   "dependencies": {

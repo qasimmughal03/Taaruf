@@ -1,4 +1,4 @@
-import { extract, type Fields } from "@taaruf/shared/domain";
+import { extract, numberInfo, type Fields } from "@taaruf/shared/domain";
 
 import { pairLines, recoverDetails, type Line } from "./discover";
 
@@ -104,6 +104,56 @@ function badgeIdentity(lines: Line[], fields: Fields, standardLines: string[]) {
   }
 }
 
+// Join fragments across a small same-row gap only when the result is a
+// complete contact value. Preserve the original OCR separately for review.
+function rejoin(lines: Line[]) {
+  const ordered = lines.slice().sort((a, b) => a.bbox.x0 - b.bbox.x0);
+  const consumed = new Set<Line>();
+  const joined = new Map<Line, Line>();
+  for (let i = 0; i < Math.min(ordered.length, 96); i++) {
+    const l = ordered[i],
+      a = l.bbox,
+      h = Math.max(a.y1 - a.y0, 1);
+    if (consumed.has(l)) continue;
+    const r = ordered
+      .slice(i + 1, 96)
+      .find(
+        (o) =>
+          !consumed.has(o) &&
+          Math.abs(o.bbox.y0 - a.y0) < h * 0.45 &&
+          o.bbox.x0 >= a.x1 - h * 0.12 &&
+          o.bbox.x0 - a.x1 < h * 1.3,
+      );
+    if (!r) continue;
+    let text = "";
+    const mobile = l.text.match(
+      /^(?:tel|mobile|phone|cell|fax|work|office|mob)[.: ]+(\+?[\d(][\d ().-]*)$/i,
+    );
+    if (
+      mobile &&
+      !numberInfo(mobile[1], "PK") &&
+      /^[\d ()-]+$/.test(r.text) &&
+      numberInfo(mobile[1] + " " + r.text, "PK")
+    )
+      text = l.text + " " + r.text;
+    else if (
+      /^(?:(?:email|e-mail)[: ]+)?[\w.+-]+@(?:[\w-]+\.)?$/i.test(l.text) &&
+      /^[\w.-]+$/.test(r.text) &&
+      /@[\w.-]+\.[a-z]{2,}$/i.test(l.text + r.text)
+    )
+      text = l.text + r.text;
+    if (text) {
+      consumed.add(r);
+      joined.set(l, {
+        text,
+        confidence: Math.min(l.confidence, r.confidence),
+        bbox: { ...a, x1: r.bbox.x1, y1: Math.max(a.y1, r.bbox.y1) },
+      });
+    }
+  }
+  return lines.filter((l) => !consumed.has(l)).map((l) => joined.get(l) ?? l);
+}
+
 export function readLayout(
   text: string,
   confidence: number,
@@ -117,6 +167,7 @@ export function readLayout(
       bbox: { x0: 0, y0: i * 30, x1: 100, y1: i * 30 + 20 },
     }));
   lines = lines.map((l) => ({ ...l, text: clean(l) })).filter((l) => l.text);
+  lines = rejoin(lines);
   const reliable = lines.filter((l) => l.confidence >= 65);
   const label = lines.find((l) => staffLabel.test(clean(l)));
   const badge =
@@ -130,7 +181,11 @@ export function readLayout(
   const identity = rest.filter((l) => l.confidence >= 65 && !/\d/.test(l.text));
   const above = identity.filter((l) => !label || l.bbox.y1 <= label.bbox.y0);
   const header = above.length >= 2 ? above : identity;
-  const content = badge ? header : rest;
+  // Unlabelled local fragments cannot be dialed safely. Keep them available
+  // in the unassigned details instead of creating a blocking invalid phone.
+  const content = badge
+    ? header
+    : rest.filter((l) => !/^\d{7,8}$/.test(l.text));
   const role = content.find(
     (l) =>
       l.meaning?.kind === "title" &&
@@ -169,5 +224,28 @@ export function readLayout(
       fields[k] = clear[k];
   }
   recoverDetails(fields, details, rest, text);
-  return { fields, employeeNumber: number };
+  const readings = [
+    fields.name,
+    fields.title,
+    fields.company,
+    fields.email,
+    fields.website,
+    fields.address,
+    number,
+    ...fields.phones.map((p) => p.value),
+  ].flatMap((value) => {
+    if (!value) return [];
+    const matches = lines.filter((l) => l.text.includes(value));
+    if (!matches.length) return [];
+    return [
+      {
+        value,
+        score: Math.max(
+          0,
+          Math.min(100, ...matches.map((l) => Math.round(l.confidence))),
+        ),
+      },
+    ];
+  });
+  return { fields, employeeNumber: number, readings };
 }

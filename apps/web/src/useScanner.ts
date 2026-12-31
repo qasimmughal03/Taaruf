@@ -12,6 +12,7 @@ type Job = { photo: Blob; boxes: Box[]; turn: number; replace?: string };
 export function useScanner(diagnose = false) {
   const [failed, setFailed] = useState<Measurement>();
   const [cards, setCards] = useState<Candidate[]>([]);
+  const [pendingBack, setPendingBack] = useState<Candidate>();
   const [current, setCurrent] = useState("");
   const [busy, setBusy] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
@@ -22,6 +23,7 @@ export function useScanner(diagnose = false) {
   }
   function clear() {
     setFailed(undefined);
+    setPendingBack(undefined);
     setCards([]);
     setCurrent("");
     setErrors([]);
@@ -29,7 +31,12 @@ export function useScanner(diagnose = false) {
   function cancel() {
     active.current?.abort();
   }
-  async function scan(tasks: (File | Job)[], whole = false, badge = false) {
+  async function scan(
+    tasks: (File | Job)[],
+    whole = false,
+    badge = false,
+    attach = false,
+  ) {
     if (active.current) return;
     setFailed(undefined);
     if (
@@ -87,7 +94,7 @@ export function useScanner(diagnose = false) {
           for (const [i, box] of boxes.entries()) {
             if (i > 0) started = performance.now();
             details = base ? { ...base, boxes, stage: "crop" } : undefined;
-            if (count >= 24 && !(replace && !i)) {
+            if (!attach && count >= 24 && !(replace && !i)) {
               report(
                 label +
                   " · Session limit reached. Download and clear before adding the remaining cards.",
@@ -180,6 +187,11 @@ export function useScanner(diagnose = false) {
               result.measurement.elapsedMs = performance.now() - started;
               result.measurement.attempts = details.attempts;
             }
+            if (attach) {
+              setPendingBack(result);
+              window.scrollTo(0, 0);
+              return;
+            }
             const next = replace && !i ? { ...result, id: replace } : result;
             if (replace && !i) update(next);
             else {
@@ -222,6 +234,9 @@ export function useScanner(diagnose = false) {
     setCards,
     update,
     setCurrent,
+    pendingBack,
+    setPendingBack,
+    scanBack: (file: File) => scan([file], true, false, true),
     clear,
     scan,
     busy,

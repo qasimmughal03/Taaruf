@@ -123,6 +123,7 @@ export async function reader(progress: (n: number) => void) {
       );
       const layout = readLayout(data.text, data.confidence, lines, badge);
       const result = candidate(layout.fields, source, data.text);
+      result.readings = layout.readings;
       result.engine = "Tesseract";
       result.employeeNumber = result.initialEmployeeNumber =
         layout.employeeNumber;
