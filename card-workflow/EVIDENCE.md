@@ -62,6 +62,18 @@ The previous monorepo run and this run both returned 56/58 exact phone numbers a
 
 **TF-004 and TF-006.** The [print kit](../README.md#https-phone-checklist) provides ten fictional cards, a separate answer key, native device checks and an ordered pilot worksheet. Physical iPhone Safari and Android Chrome tests remain blocked pending devices and an HTTPS test build. The pilot depends on verified native import and five volunteers. No participant results are recorded.
 
+## Sprint 1 verification
+
+[PR #34](https://github.com/qasimmughal03/Taaruf/pull/34) covers TF-007 through TF-011, TF-021 and TF-032. All inputs are fictional. The reader still uses the existing OCR engines. The extraction change joins short, adjacent phone or email fragments with compatible labels and geometry. It cannot recover missing digits.
+
+- The [unit cases](../tests/scan.test.ts) check separation across columns, confidence after correction, camera stability resets, private IDs and normalized number deduplication. Initially a detached seven-digit fragment became a phone. It now stays out of the phone list.
+- The [sprint browser suite](../tests/sprint.spec.ts) passed five cases in each of Chromium and WebKit at 360 px. It exercises automatic capture, permission denial and late grants, merging and undoing a second side, and independent decoding of the exported PNG. A first run exposed an unlabeled conflict selector and missing WebKit stream support. The revised tests select a named control and simulate video frames on Windows WebKit. Chromium uses a canvas stream. Neither test operates a physical camera.
+- The merged vCard contains one contact with the edited front name and the selected back email. Removing the back restores the pre-merge edit. The QR test found the confirmed mixed-script name and email and excluded the unchecked field. QR encoding is independent of OCR language support.
+- The frozen image benchmark matched all 12 clean regions, 12 names, 12 companies, 24 phones and 12 emails. The two-card photo had four exact phones, two exact emails and no detected leakage. The mixed-script image missed both name and company despite recovering the contact channels. See [language support #13](https://github.com/qasimmughal03/Taaruf/issues/13). The blurred card lost both phones and its email. A blank image still yielded one empty review. These results do not measure accuracy on a real staff badge.
+- Across all 29 cards in 20 images the reader matched 27 names, 27 companies, 56 of 58 phone numbers and 28 emails. The dense ten-card image matched all names, companies, phone numbers and emails. No field from a neighboring card was detected in another contact.
+
+The release run passed all eight stages with 27 browser cases, including the corrected ten-card journey on both engines. `npm test` passed 34 unit tests including one added after the scan stage. The final `npm run build` and both `npm run test:workspaces` checks passed. Vite emitted existing OpenCV and Lucide warnings. The first verification attempt overlapped the standalone browser run on port 4198. The successful verification ran after that port was free.
+
 ## Method and reproducibility
 
 - The generator in `tests/fixtures.mjs` uses seed 17091, synthetic contacts and example.org. Development uses layout 3. Layouts 0, 1 and 2 each have four distinct clean held-out cards. The images and separate manifest were fixed before OCR work. No held-out tuning. Run the tests against the checked-in bytes. Regenerating on another machine can change fonts and rasterization.
