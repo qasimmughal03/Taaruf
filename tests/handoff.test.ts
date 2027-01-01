@@ -50,6 +50,7 @@ it("builds separate, independently readable contact sets and a recipient introdu
     expect(data).not.toContain("EXCLUDED");
     writeFileSync(dir + "/Corrected" + count + ".vcf", data);
     if (count === 10) {
+      writeFileSync(dir + "/ImportMe.vcf", records[0] + "\r\n");
       const text = introduction({ ...approved[0], name: "Cedar Example" });
       expect(text).not.toContain("EXCLUDED");
       expect(text).toContain("Cedar Works");

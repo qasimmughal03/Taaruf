@@ -1,5 +1,7 @@
 # Taaruf
 
+**Testing on two phones?** Follow the [iPhone and Android checklist](docs/partner-testing.md) for setup, fictional cards, transfers in both directions and a short results form.
+
 Photograph visiting cards and check each crop. In the [installed Android app](docs/mobile.md), tap **Add to Contacts** and save in the system editor. Browser users can export selected contacts as UTF-8 vCard 3.0. Start with **Collect cards**. No account or sender profile is required. For a personal introduction, use **My card**. **Share back** opens one reviewed recipient at a time. Only the explicit draft action passes the number and text to WhatsApp. A contact file is a separate share.
 
 To reuse a contact, open **My card → Import contact** and choose one UTF-8 vCard 3.0 or 4.0 file (up to 256 KiB). Check the name, choose the optional fields to share and confirm. The app reads only the file you select. Notes and photos stay out. You can also scan your own card or enter the details manually.
