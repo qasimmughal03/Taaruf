@@ -1,5 +1,7 @@
 import type { Box, Source } from "@taaruf/shared/domain";
 import type { Measurement } from "@taaruf/shared/diagnostics";
+import { projection, rectify } from "./perspective";
+export { projection };
 export const full = { x: 0, y: 0, w: 1, h: 1 };
 // Sample horizontal contrast transitions inside the crop, away from table
 // edges. A soft edge has no sharp step even across a high-contrast stroke.
@@ -28,6 +30,35 @@ export function softFocus(
     }
   }
   return edges >= 60 && sharp / edges < 0.2;
+}
+
+// A compact clipped highlight surrounded on all sides by darker paper can
+// hide print. Ignore uniform white cards and isolated bright pixels.
+export function possibleGlare(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+) {
+  const radius = Math.floor(Math.min(width, height) * 0.12);
+  if (radius < 6) return false;
+  const step = Math.max(1, Math.floor(radius / 6));
+  function level(x: number, y: number) {
+    const i = (y * width + x) * 4;
+    return Math.min(data[i], data[i + 1], data[i + 2]);
+  }
+  for (let y = radius; y < height - radius; y += step)
+    for (let x = radius; x < width - radius; x += step) {
+      if (level(x, y) < 251) continue;
+      let bright = 0,
+        dark = 0;
+      for (let j = -1; j <= 1; j++)
+        for (let i = -1; i <= 1; i++) {
+          if (level(x + step * i, y + step * j) >= 251) bright++;
+          if (level(x + radius * i, y + radius * j) < 210) dark++;
+        }
+      if (bright === 9 && dark === 8) return true;
+    }
+  return false;
 }
 
 function check(w: number, h: number) {
@@ -83,10 +114,15 @@ function surface(data: Uint8ClampedArray, w: number, h: number) {
   return noise <= 40 ? { distance, threshold: Math.max(44, noise + 25) } : null;
 }
 
-export function regions(data: Uint8ClampedArray, w: number, h: number) {
+export function regions(data: Uint8ClampedArray, w: number, h: number): Box[] {
   const desk = surface(data, w, h);
   if (desk) {
-    const boxes = components(w, h, (i) => desk.distance(i) > desk.threshold);
+    const boxes = components(
+      w,
+      h,
+      (i) => desk.distance(i) > desk.threshold,
+      data,
+    );
     if (boxes.length && boxes.every((b) => b.w < 0.99 && b.h < 0.99)) {
       if (boxes.length === 1 && boxes[0].w * boxes[0].h < 0.15) return [full];
       return boxes;
@@ -96,15 +132,70 @@ export function regions(data: Uint8ClampedArray, w: number, h: number) {
     w,
     h,
     (i) => data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2] > 540,
+    data,
   );
   if (boxes.length === 1 && boxes[0].w * boxes[0].h < 0.15) return [full];
   return boxes.length ? boxes : [full];
 }
-function components(w: number, h: number, foreground: (i: number) => boolean) {
+// A pair of overlapping cards can form one extra-wide component. Only
+// propose a cut when repeated peers establish the scale, both sides have
+// ink and there is a clear gutter near the middle. Never infer hidden text.
+function splitPair(
+  box: Box,
+  boxes: Box[],
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+): Box[] | undefined {
+  if (box.w * w < 2.4 * box.h * h) return;
+  const peers = boxes.filter(
+    (b) =>
+      Math.abs(b.h / box.h - 1) < 0.12 &&
+      box.w / b.w > 1.65 &&
+      box.w / b.w < 2.15,
+  );
+  if (peers.length < 4) return;
+  const x = Math.round(box.x * w),
+    y = Math.round(box.y * h);
+  const width = Math.round(box.w * w),
+    height = Math.round(box.h * h);
+  const ink = new Uint16Array(width);
+  for (let i = 1; i < width - 1; i++)
+    for (let j = 3; j < height - 3; j++) {
+      const p = ((y + j) * w + x + i) * 4;
+      if (data[p] + data[p + 1] + data[p + 2] < 520) ink[i]++;
+    }
+  const middle = Math.floor(width / 2);
+  if (
+    !ink.slice(0, middle).some((n) => n > 3) ||
+    !ink.slice(middle).some((n) => n > 3)
+  )
+    return;
+  for (let delta = 0; delta < width * 0.08; delta++) {
+    for (const cut of [middle - delta, middle + delta]) {
+      if (ink.slice(cut - 2, cut + 3).some((n) => n > 0)) continue;
+      return [
+        { ...box, w: cut / w, suggestedSplit: true },
+        {
+          ...box,
+          x: box.x + cut / w,
+          w: box.w - cut / w,
+          suggestedSplit: true,
+        },
+      ];
+    }
+  }
+}
+function components(
+  w: number,
+  h: number,
+  foreground: (i: number) => boolean,
+  data: Uint8ClampedArray,
+) {
   const mask = new Uint8Array(w * h),
     queue = new Int32Array(w * h);
   for (let i = 0; i < mask.length; i++) mask[i] = Number(foreground(i));
-  const result: Box[] = [];
+  const candidates: Box[] = [];
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i]) continue;
     let count = 1,
@@ -139,10 +230,17 @@ function components(w: number, h: number, foreground: (i: number) => boolean) {
       count > w * h * 0.024 &&
       count > width * height * 0.49 &&
       width / height > 0.28 &&
-      width / height < 3.6
+      width / height < 5.5
     )
-      result.push({ x: left / w, y: top / h, w: width / w, h: height / h });
+      candidates.push({ x: left / w, y: top / h, w: width / w, h: height / h });
   }
+  const result = candidates.flatMap((box) => {
+    const split =
+      candidates.length >= 5 && candidates.length < 12
+        ? splitPair(box, candidates, data, w, h)
+        : undefined;
+    return split ?? ((box.w * w) / (box.h * h) < 3.6 ? [box] : []);
+  });
   return result.length && result.length <= 12
     ? result.sort((a, b) =>
         Math.abs(a.y - b.y) < 0.03 ? a.x - b.x : a.y - b.y,
@@ -192,7 +290,8 @@ async function encode(c: HTMLCanvasElement) {
   try {
     return await new Promise<Blob>((resolve, reject) =>
       c.toBlob(
-        (b) => (b ? resolve(b) : reject(Error("Try a smaller image."))),
+        (b) =>
+          b ? resolve(b) : reject(new RangeError("Try a smaller image.")),
         "image/jpeg",
         0.96,
       ),
@@ -207,12 +306,43 @@ export async function prepare(
   metrics?: Measurement,
 ) {
   if (file.size > 14 * 1024 * 1024) throw Error("Choose a photo under 14 MB.");
-  dimensions(new Uint8Array(await file.slice(0, 524288).arrayBuffer()));
+  const [width, height] = dimensions(
+    new Uint8Array(await file.slice(0, 524288).arrayBuffer()),
+  );
+  try {
+    return await decode(file, whole, metrics);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    // Specify one dimension so the decoder preserves the oriented aspect ratio.
+    try {
+      return await decode(file, whole, metrics, Math.min(width, height, 1100));
+    } catch {
+      throw Error("Low memory. Try one smaller photo or close other apps.");
+    }
+  }
+}
+
+function context(c: HTMLCanvasElement) {
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new RangeError("Canvas unavailable");
+  return ctx;
+}
+
+async function decode(
+  file: File,
+  whole: boolean,
+  metrics?: Measurement,
+  resizeWidth?: number,
+) {
   const image = await createImageBitmap(file, {
     imageOrientation: "from-image",
-  }).catch(() => {
+    ...(resizeWidth ? { resizeWidth } : {}),
+  }).catch((error: unknown) => {
+    if (error instanceof RangeError) throw error;
     throw Error("Damaged image. Try another JPEG or PNG.");
   });
+  const c = canvas(1, 1),
+    probe = canvas(1, 1);
   try {
     const { width: w, height: h } = image;
     const scale = Math.min(
@@ -220,28 +350,44 @@ export async function prepare(
       3200 / Math.max(w, h),
       Math.sqrt(6000000 / (w * h)),
     );
-    const c = canvas(w * scale, h * scale);
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
     if (metrics) {
       metrics.input = [w, h];
       metrics.resized = [c.width, c.height];
     }
-    c.getContext("2d")!.drawImage(image, 0, 0, c.width, c.height);
+    context(c).drawImage(image, 0, 0, c.width, c.height);
     if (whole) return { photo: await encode(c), boxes: [full] };
-    const probe = canvas(
-      (w * 400) / Math.max(w, h),
-      (h * 400) / Math.max(w, h),
-    );
-    const ctx = probe.getContext("2d")!;
+    probe.width = Math.max(1, Math.round((w * 400) / Math.max(w, h)));
+    probe.height = Math.max(1, Math.round((h * 400) / Math.max(w, h)));
+    const ctx = context(probe);
     ctx.drawImage(c, 0, 0, probe.width, probe.height);
     const boxes = regions(
       ctx.getImageData(0, 0, probe.width, probe.height).data,
       probe.width,
       probe.height,
     );
-    probe.width = probe.height = 0;
     return { photo: await encode(c), boxes };
   } finally {
+    c.width = c.height = probe.width = probe.height = 0;
     image.close();
+  }
+}
+
+export async function cropQuality(blob: Blob) {
+  const image = await createImageBitmap(blob);
+  const c = canvas(image.width, image.height);
+  try {
+    const ctx = context(c);
+    ctx.drawImage(image, 0, 0);
+    const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+    return {
+      softFocus: softFocus(data, width, height),
+      glare: possibleGlare(data, width, height),
+    };
+  } finally {
+    image.close();
+    c.width = c.height = 0;
   }
 }
 export async function crop(
@@ -252,9 +398,10 @@ export async function crop(
 ): Promise<Source> {
   const image = await createImageBitmap(photo);
   try {
-    const w = image.width * box.w,
-      h = image.height * box.h;
-    const scale = Math.min(2, 1400 / Math.max(w, h));
+    const flat = box.corners && rectify(image, box.corners);
+    const w = flat ? flat.width : image.width * box.w,
+      h = flat ? flat.height : image.height * box.h;
+    const scale = flat ? 1 : Math.min(2, 1400 / Math.max(w, h));
     const c = canvas(
       (turn % 180 ? h : w) * scale,
       (turn % 180 ? w : h) * scale,
@@ -268,9 +415,9 @@ export async function crop(
     ctx.translate(c.width / 2, c.height / 2);
     ctx.rotate((turn * Math.PI) / 180);
     ctx.drawImage(
-      image,
-      box.x * image.width,
-      box.y * image.height,
+      flat || image,
+      flat ? 0 : box.x * image.width,
+      flat ? 0 : box.y * image.height,
       w,
       h,
       (-w * scale) / 2,

@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { extract, safeSite } from "@taaruf/shared/domain";
+import {
+  extract,
+  safeSite,
+  candidate,
+  blank,
+  textChecks,
+  phoneChecks,
+} from "@taaruf/shared/domain";
 import { introduction, remember, load, forget } from "@taaruf/shared/profile";
 it("keeps unchecked dynamic fields out of remembered profiles and introductions", () => {
   const f = {
@@ -32,6 +39,50 @@ it("includes only chosen fields and rejects unsafe sites", () => {
   expect(safeSite("javascript:alert(1)")).toBe(false);
   expect(safeSite("https://example.org\r\nFN:new")).toBe(false);
   expect(safeSite(f.website)).toBe(true);
+});
+it("rejects disguised links and unsafe authority or control characters", () => {
+  for (const value of [
+    "//example.org",
+    "https:///example.org",
+    "http://x@example.org",
+    "https://@example.org",
+    "https://a..test",
+    "ftp://example.org",
+    "data:example.org",
+    "example.org/\u202Etest",
+    "example.org/%0D%0A",
+    "example.org/\0",
+    "example.org:abc",
+  ])
+    expect(safeSite(value), value).toBe(false);
+  for (const value of [
+    "https://example.org/a?b=c",
+    "example.org:8443/path",
+    "مثال.إختبار",
+  ])
+    expect(safeSite(value), value).toBe(true);
+});
+it("gates uncertain readings including the reverse side and a bare Pakistani regional guess", () => {
+  const f = {
+    ...blank(),
+    name: "Amber Birch",
+    email: "test@example.org",
+    phones: [{ value: "3009248468", ext: "", label: "Mobile" as const }],
+  };
+  const front = candidate(f),
+    back = candidate(f);
+  front.readings = [{ value: f.name, score: 94 }];
+  back.readings = [{ value: f.email, score: 67 }];
+  const card = { ...front, sides: { front, back } };
+  expect(textChecks(card)).toEqual(["email"]);
+  expect(phoneChecks(card).join("")).toContain("local region");
+  card.fields = {
+    ...f,
+    email: "",
+    phones: [{ ...f.phones[0], value: "+923009248468" }],
+  };
+  expect(textChecks(card)).toEqual([]);
+  expect(phoneChecks(card)).toEqual([]);
 });
 it("stores only opted in fields, forget removes them", () => {
   const data = new Map<string, string>();

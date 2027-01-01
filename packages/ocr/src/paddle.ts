@@ -1,5 +1,5 @@
 import type { OcrResult } from "@paddleocr/paddleocr-js";
-import { softFocus } from "./photos";
+import { softFocus, possibleGlare } from "./photos";
 import { readLayout } from "./layout";
 import { candidate, type Source } from "@taaruf/shared/domain";
 import type { Measurement } from "@taaruf/shared/diagnostics";
@@ -60,6 +60,7 @@ export async function paddle(model: string, signal?: AbortSignal) {
         c.width = c.height = 0;
       }
       const soft = softFocus(rgba, width, height);
+      const glare = possibleGlare(rgba, width, height);
       const data = await request<OcrResult>({ width, height, rgba }, [
         rgba.buffer,
       ]);
@@ -114,6 +115,7 @@ export async function paddle(model: string, signal?: AbortSignal) {
       card.interpreted = interpreted;
       card.readings = layout.readings;
       card.softFocus = soft;
+      card.glare = glare;
       card.confidence = confidence;
       card.employeeNumber = card.initialEmployeeNumber = layout.employeeNumber;
       card.engine = "PP-OCRv6 Tiny";

@@ -1,6 +1,8 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import ICAL from "ical.js";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
+import { pickerPath } from "./picker";
 import truth from "./truth.json" with { type: "json" };
 async function contacts(page: Page) {
   const download = page.waitForEvent("download");
@@ -9,12 +11,7 @@ async function contacts(page: Page) {
   expect(bytes.replaceAll("\r\n", "")).not.toContain("\n");
   return ICAL.parse(bytes).map((v: unknown[]) => new ICAL.Component(v));
 }
-test("ten through UI, selected export, sender, one intercepted draft and clear", async ({
-  context,
-  page,
-  browserName,
-}) => {
-  test.setTimeout(240000);
+async function intercept(page: Page, context: BrowserContext) {
   const external: string[] = [],
     unexpected: string[] = [],
     errors: string[] = [];
@@ -41,49 +38,100 @@ test("ten through UI, selected export, sender, one intercepted draft and clear",
     external.push(u.href);
     return route.abort();
   });
+  return { external, unexpected, errors };
+}
+test("ten through UI, selected export, sender, one intercepted draft and clear", async ({
+  context,
+  page,
+  browserName,
+}) => {
+  test.setTimeout(240000);
+  const { external, unexpected, errors } = await intercept(page, context);
   await page.goto("/");
   const photos = [
     ...truth.filter((t) => t.group === "multi"),
     ...truth.filter((t) => t.group === "clean").slice(0, 8),
   ];
   const people = photos.flatMap((p) => p.cards);
+  const chooser = page.waitForEvent("filechooser");
   await page
-    .locator("input[multiple]")
-    .setInputFiles(photos.map((t) => "tests/images/" + t.file));
+    .getByRole("button", { name: "Choose photos", exact: true })
+    .click();
+  const picker = await chooser;
+  expect(picker.isMultiple()).toBe(true);
+  await picker.setFiles(
+    photos.map((t) => pickerPath("tests/images/" + t.file, browserName)),
+  );
   await expect(page.getByText("Card 1 of 10")).toBeVisible({ timeout: 120000 });
   for (const [i, p] of people.entries()) {
     await expect(page.getByText("Card " + (i + 1) + " of 10")).toBeVisible();
     const name = page.getByLabel("Name or display label");
     if ((await name.inputValue()) !== p.name) await name.fill(p.name);
     if (i === 0) await name.fill("نور, Demo");
-    for (const [index, phone] of p.phones.entries()) {
+    // Printed order varies by layout. Compare by number before correcting
+    // anything so an office-first card cannot acquire a mobile label on its landline.
+    const rows = page.locator(".editor .phone");
+    await expect(rows).toHaveCount(p.phones.length);
+    const remaining = [...p.phones];
+    const unmatched: number[] = [];
+    for (const index of p.phones.keys()) {
       const field = page.getByLabel("Phone " + (index + 1), { exact: true });
-      if (
-        !(await field.inputValue()).replace(/\D/g, "").endsWith(phone.slice(3))
-      )
-        await field.fill(phone);
+      const current = parsePhoneNumberFromString(
+        (await field.inputValue()).replace(/^00/, "+"),
+        "PK",
+      )?.number;
+      const match = remaining.findIndex((phone) => phone === current);
+      if (match === -1) unmatched.push(index);
+      else remaining.splice(match, 1);
     }
+    for (const [j, index] of unmatched.entries())
+      await page
+        .getByLabel("Phone " + (index + 1), { exact: true })
+        .fill(remaining[j]);
+    for (const index of p.phones.keys()) {
+      const row = rows.nth(index);
+      const value = await row.locator("input[type=tel]").inputValue();
+      const current = parsePhoneNumberFromString(
+        value.replace(/^00/, "+"),
+        "PK",
+      )?.number;
+      expect(p.phones).toContain(current);
+      await expect(row.locator("select")).toHaveValue(
+        current === p.phones[0] ? "Mobile" : "Work",
+      );
+    }
+    await expect(page.getByText("Confirm card", { exact: true })).toBeEnabled();
     await page.getByText("Confirm card", { exact: true }).click();
   }
-  const all = await contacts(page);
-  expect(all).toHaveLength(10);
-  for (const [i, p] of people.entries()) {
-    expect(all[i].getFirstPropertyValue("fn")).toBe(
-      i === 0 ? "نور, Demo" : p.name,
-    );
-    expect(
-      all[i]
+  const expected = people.map((person, i) => ({
+    name: i === 0 ? "نور, Demo" : person.name,
+    company: person.company,
+    email: person.email,
+    phones: person.phones.slice().sort(),
+  }));
+  function fields(card: ICAL.Component) {
+    for (const tel of card.getAllProperties("tel")) {
+      const number = String(tel.getFirstValue());
+      const type = String(tel.getParameter("type")).toUpperCase();
+      expect(type.split(",")).toContain(
+        number.startsWith("+923") ? "CELL" : "WORK",
+      );
+    }
+    return {
+      name: card.getFirstPropertyValue("fn"),
+      company: card.getFirstPropertyValue("org"),
+      email: card.getFirstPropertyValue("email"),
+      phones: card
         .getAllProperties("tel")
-        .map((x: ICAL.Property) => x.getFirstValue())
+        .map((p) => p.getFirstValue())
         .sort(),
-    ).toEqual(p.phones.slice().sort());
+    };
   }
+  expect((await contacts(page)).map(fields)).toEqual(expected);
   await page.getByLabel("Include card 2", { exact: true }).uncheck();
-  const subset = await contacts(page);
-  expect(subset).toHaveLength(9);
-  expect(
-    subset.map((c: ICAL.Component) => c.getFirstPropertyValue("fn")),
-  ).not.toContain(people[1].name);
+  expect((await contacts(page)).map(fields)).toEqual(
+    expected.filter((_, i) => i !== 1),
+  );
   await page.screenshot({
     path: "output/playwright/" + browserName + "list.png",
     fullPage: true,
@@ -96,7 +144,9 @@ test("ten through UI, selected export, sender, one intercepted draft and clear",
   await page.getByLabel("Services").fill("A & B + اردو?");
   await page.getByLabel("Website").fill("javascript:alert(1)");
   await expect(page.getByText("Confirm my card")).toBeDisabled();
-  await page.getByLabel("Website").fill("https://example.org");
+  await page
+    .getByLabel("Website or catalogue", { exact: true })
+    .fill("https://example.org");
   await page.getByLabel("Remember on this browser").check();
   await page.getByText("Confirm my card").click();
   await expect(page.getByText("Forget")).toBeVisible();
@@ -133,5 +183,139 @@ test("ten through UI, selected export, sender, one intercepted draft and clear",
   ).toEqual([]);
   expect(unexpected).toEqual([]);
   expect(external).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("draft return preserves one reviewed recipient and isolates sender and batch changes", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  const { external, unexpected, errors } = await intercept(page, context);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const click = (name: string) => button(name).click();
+  const input = (name: string) => page.getByLabel(name, { exact: true });
+  const message = page.getByRole("textbox", {
+    name: "Introduction",
+    exact: true,
+  });
+  const number = page.getByRole("combobox", { name: "Recipient mobile" });
+  const open = button("Open WhatsApp draft");
+  const pair = {
+    name: "pair.png",
+    mimeType: "image/png",
+    buffer: readFileSync("tests/images/pair.png"),
+  };
+  const custom = "Robin + اردو? & #1\nhttps://example.org/catalogue";
+  const first = button("Share back").first();
+  const second = button("Share back").nth(1);
+  const owner = "Test Owner";
+  const original = "Hello, it was a pleasure meeting you.";
+  await page.goto("/");
+  await page.locator("input[multiple]").setInputFiles(pair);
+  await click("Add phone");
+  await input("Phone 3").fill("0300 1580298");
+  await page
+    .getByRole("combobox", { name: "Type" })
+    .nth(2)
+    .selectOption("Mobile");
+  await click("Confirm card");
+  await click("Confirm card");
+  await input("Include card 2").uncheck();
+  await first.click();
+  await expect(open).toBeDisabled();
+  await number.selectOption({ label: "+923001580298" });
+  await message.fill(custom);
+  await click("My card");
+  await click("Enter manually");
+  await input("Name or display label").fill("Cancelled");
+  await click("Cancel");
+  await click("Collect cards");
+  await expect(message).toHaveValue(custom, { timeout: 2000 });
+  await expect(number.locator("option:checked")).toHaveText("+923001580298");
+  await click("Create My card");
+  await click("Enter manually");
+  await input("Name or display label").fill(owner);
+  await input("Services").fill("Parts");
+  await input("Website or catalogue").fill("https://example.org/catalogue");
+  await click("Add field");
+  await input("Field label").fill("Locker");
+  await input("Value for Locker").fill("Secret");
+  await expect(page.locator("pre")).not.toContainText("Secret");
+  await click("Confirm my card");
+  await expect(message).toHaveValue(custom);
+  await click("Back to cards");
+  await expect(page.getByText("2 cards · 1 selected")).toBeVisible();
+  await first.click();
+  await expect(message).toHaveValue(custom);
+  await expect(number.locator("option:checked")).toHaveText("+923001580298");
+  await page.getByText("Preview contact file", { exact: true }).click();
+  await expect(page.locator("pre")).toContainText("Parts");
+  await expect(page.locator("pre")).not.toContainText("Secret");
+  await expect(page.locator("body")).not.toContainText("Kiran");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await page.screenshot({
+    path: "output/playwright/" + browserName + "-reply.png",
+    fullPage: true,
+  });
+  const download = page.waitForEvent("download");
+  await click("Download contacts");
+  const raw = readFileSync(await (await download).path(), "utf8");
+  expect(raw.match(/^BEGIN:VCARD$/gm)).toHaveLength(1);
+  const card = new ICAL.Component(ICAL.parse(raw));
+  expect(card.getFirstPropertyValue("fn")).toBe(owner);
+  expect(card.getFirstPropertyValue("note")).toBe("Parts");
+  expect(card.getFirstPropertyValue("url")).toBe(
+    "https://example.org/catalogue",
+  );
+  expect(raw).not.toMatch(/Locker|Secret|Robin|Kiran|TEL:/);
+  expect(external).toEqual([]);
+  await open.click();
+  await expect
+    .poll(() => external)
+    .toEqual(["https://wa.me/923001580298?text=" + encodeURIComponent(custom)]);
+  await click("Back to cards");
+  await second.click();
+  const approved =
+    "Hello, I’m Test Owner.\nParts\nhttps://example.org/catalogue";
+  await expect(message).toHaveValue(approved);
+  await expect(number.locator("option:checked")).toHaveText("+923003116820");
+  await message.fill("Kiran only");
+  await click("Correct recipient");
+  await input("Phone 1").fill("0300 3116821");
+  await click("All cards");
+  await expect(button("Share back")).toHaveCount(1);
+  await page.getByRole("button", { name: /Kiran Moon.*Review/ }).click();
+  await click("Confirm card");
+  await second.click();
+  await expect(number.locator("option:checked")).toHaveText("+923003116821");
+  await expect(message).toHaveValue(approved);
+  await message.fill("Personal introduction by Test Owner");
+  await click("My card");
+  await click("Forget");
+  await click("Back to reply");
+  await expect(message).toHaveValue(original);
+  await expect(button("Download contacts")).toHaveCount(0);
+  await click("Create My card");
+  await click("Enter manually");
+  await input("Name or display label").fill("New Owner");
+  await click("Confirm my card");
+  await expect(message).toHaveValue("Hello, I’m New Owner.");
+  await message.fill("Discard on clear");
+  await click("Back to cards");
+  await click("Clear cards");
+  await page.locator("input[multiple]").setInputFiles(pair);
+  await click("Confirm card");
+  await click("Confirm card");
+  await second.click();
+  await expect(message).toHaveValue("Hello, I’m New Owner.");
+  expect(
+    await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+  ).toEqual([0, 0]);
+  expect(external).toHaveLength(1);
+  expect(unexpected).toEqual([]);
   expect(errors).toEqual([]);
 });

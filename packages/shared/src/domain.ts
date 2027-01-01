@@ -25,11 +25,20 @@ export type Fields = {
   country: CountryCode;
   phones: Phone[];
 };
-export type Box = { x: number; y: number; w: number; h: number };
+export type Box = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  corners?: [number, number][];
+  suggestedSplit?: boolean;
+};
 export type Source = { photo: Blob; crop: Blob; box: Box; turn: number };
 export type Candidate = {
   interpreted?: boolean;
+  editedFields?: string[];
   softFocus?: boolean;
+  glare?: boolean;
   readings?: { value: string; score: number }[];
   sides?: { front: Candidate; back: Candidate };
   engine?: "PP-OCRv6 Tiny" | "Tesseract";
@@ -67,6 +76,47 @@ export function numberInfo(value: string, country: CountryCode) {
   });
   if (parsed?.isValid()) return parsed;
 }
+// These are review triggers, not calibrated probabilities of a wrong digit.
+export function phoneChecks(card: Candidate) {
+  const { fields: f } = card;
+  const mixed = f.phones.some((p) => {
+    const country = numberInfo(p.value, f.country)?.country;
+    return country && country !== f.country;
+  });
+  return f.phones.flatMap((p, i) => {
+    const n = numberInfo(p.value, f.country);
+    if (!n) return [];
+    const reasons = [];
+    const digits = p.value.replace(/\D/g, "");
+    const bareLocal = f.country === "PK" && !digits.startsWith("0");
+    if ((mixed || bareLocal) && !/^(?:\+|00)/.test(p.value.trim()))
+      reasons.push("check the local region (" + f.country + ")");
+    const type = n.getType();
+    if (
+      !type ||
+      type === "FIXED_LINE_OR_MOBILE" ||
+      (type !== "MOBILE" && p.label === "Mobile")
+    )
+      reasons.push("verify the phone type");
+    const fromScan = [card.original, card.sides?.back.original].some(
+      (original) => original?.phones.some((phone) => phone.value === p.value),
+    );
+    if (
+      fromScan &&
+      (card.softFocus ||
+        card.glare ||
+        (card.confidence ?? 100) < 55 ||
+        card.readings?.some(
+          (reading) => reading.value === p.value && reading.score < 95,
+        ))
+    )
+      reasons.push("compare every digit with the photo");
+    return reasons.length
+      ? ["Phone " + (i + 1) + " · " + reasons.join(" and ")]
+      : [];
+  });
+}
+
 export function duplicate(a: Fields, b: Fields) {
   if (a.email && a.email.toLowerCase() === b.email.toLowerCase()) return true;
   return a.phones.some((p) => {
@@ -174,17 +224,40 @@ export function extract(text: string) {
   }
   return f;
 }
+export const textFields = [
+  "name",
+  "company",
+  "title",
+  "email",
+  "address",
+  "website",
+  "services",
+] as const;
+export function textChecks(card: Candidate) {
+  const readings = [
+    ...(card.readings ?? []),
+    ...(card.sides?.back.readings ?? []),
+  ];
+  return textFields.filter((key) => {
+    const value = card.fields[key];
+    return value && readings.some((r) => r.value === value && r.score < 85);
+  });
+}
+
 export function safeSite(value: string) {
-  if (!value || /\s|\\/.test(value)) return false;
+  if (!value || /[\s\\\p{Cc}\p{Cf}]|%(?:0[0-9a-f]|1[0-9a-f]|7f)/iu.test(value))
+    return false;
+  const address = value.replace(/^https?:\/\//i, "");
+  const authority = address.split(/[/?#]/, 1)[0];
+  if (!/^[^:@%]+(?::\d{1,5})?$/.test(authority)) return false;
   try {
-    const url = new URL(
-      /^https?:\/\//i.test(value) ? value : "https://" + value,
-    );
+    const url = new URL("https://" + address);
+    const labels = url.hostname.split(".");
     return (
-      !url.username &&
-      !url.password &&
-      url.hostname.includes(".") &&
-      !/^[^/]+:(?!\/\/)/.test(value)
+      labels.length >= 2 &&
+      labels.every((label) =>
+        /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label),
+      )
     );
   } catch {
     return false;
@@ -199,7 +272,8 @@ export function problems(f: Fields) {
       (p) => !numberInfo(p.value, f.country) || !/^\d*$/.test(p.ext),
     ) && "Fix or remove invalid numbers and extensions.",
     f.email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) &&
+      (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) ||
+        /[\p{Cc}\p{Cf}]/u.test(f.email)) &&
       "Check the email address.",
     f.website &&
       !safeSite(f.website) &&

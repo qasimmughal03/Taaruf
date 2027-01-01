@@ -1,23 +1,34 @@
-import { useState } from "react";
 import type { Fields, Candidate } from "@taaruf/shared/domain";
 import { Share } from "./Mine";
 import { introduction } from "@taaruf/shared/profile";
 import { link, mobiles } from "@taaruf/shared/reply";
+export type Draft = {
+  id: string;
+  open: boolean;
+  mobile: string;
+  // Undefined follows My card until the first edit, including a deliberate blank.
+  editedText?: string;
+};
 export function Reply({
+  draft,
+  change,
+  createSender,
   contact,
   sender,
   close,
 }: {
+  draft: Draft;
+  change: (next: Draft) => void;
+  createSender: () => void;
   contact: Candidate;
   sender?: Fields;
   close: (edit: boolean) => void;
 }) {
-  const [text, setText] = useState(
-    sender ? introduction(sender) : "Hello, it was a pleasure meeting you.",
-  );
+  const text =
+    draft.editedText ??
+    (sender ? introduction(sender) : "Hello, it was a pleasure meeting you.");
   const numbers = mobiles(contact);
-  const [index, select] = useState(numbers.length === 1 ? 0 : -1);
-  const url = link(contact, index, text);
+  const url = link(contact, numbers.indexOf(draft.mobile), text);
   return (
     <>
       <button onClick={() => close(false)}>Back to cards</button>
@@ -27,12 +38,15 @@ export function Reply({
         {numbers.length ? (
           <label>
             Recipient mobile
-            <select value={index} onChange={(e) => select(+e.target.value)}>
-              <option disabled value={-1}>
+            <select
+              value={draft.mobile}
+              onChange={(e) => change({ ...draft, mobile: e.target.value })}
+            >
+              <option disabled value="">
                 Choose one number
               </option>
-              {numbers.map((n, i) => (
-                <option key={n} value={i}>
+              {numbers.map((n) => (
+                <option key={n} value={n}>
                   {n}
                 </option>
               ))}
@@ -44,18 +58,24 @@ export function Reply({
           </p>
         )}
         <button onClick={() => close(true)}>Correct recipient</button>
+        {!sender && (
+          <button className="outline" onClick={createSender}>
+            Create My card
+          </button>
+        )}
         <label>
           Introduction
           <textarea
             rows={7}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => change({ ...draft, editedText: e.target.value })}
           />
         </label>
         <p className="hint">
           WhatsApp will receive this number and text to open a draft. Check that
-          the number uses WhatsApp before sending. Share your contact file
-          separately.
+          the number uses WhatsApp before sending.{" "}
+          {sender &&
+            "The separate contact file keeps your confirmed My card details, even if you edit this message."}
         </p>
         <button
           className="primary"
@@ -64,6 +84,16 @@ export function Reply({
         >
           Open WhatsApp draft
         </button>
+        <p className="hint">
+          If WhatsApp doesn’t open, copy the introduction below and paste it into
+          the correct chat. Opening a draft never sends it.
+        </p>
+        {sender && (
+          <details>
+            <summary>Preview contact file</summary>
+            <pre dir="auto">{introduction(sender)}</pre>
+          </details>
+        )}
         <Share sender={sender} text={text} />
       </section>
     </>

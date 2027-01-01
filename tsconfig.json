@@ -18,6 +18,7 @@
   "include": [
     "apps/*/src",
     "apps/web/vite.config.ts",
+    "apps/web/capacitor.config.ts",
     "packages/*/src",
     "tests/**/*.ts",
     "*.ts"

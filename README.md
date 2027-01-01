@@ -1,6 +1,8 @@
 # Taaruf
 
-Photograph visiting cards, check each crop and download selected contacts as UTF-8 vCard 3.0. Start with **Collect cards**. No account or sender profile is required. For a personal introduction, use **My card**. **Share back** opens one reviewed recipient at a time. Only the explicit draft action passes the number and text to WhatsApp. A contact file is a separate share.
+Photograph visiting cards and check each crop. In the [installed Android app](docs/mobile.md), tap **Add to Contacts** and save in the system editor. Browser users can export selected contacts as UTF-8 vCard 3.0. Start with **Collect cards**. No account or sender profile is required. For a personal introduction, use **My card**. **Share back** opens one reviewed recipient at a time. Only the explicit draft action passes the number and text to WhatsApp. A contact file is a separate share.
+
+To reuse a contact, open **My card → Import contact** and choose one UTF-8 vCard 3.0 or 4.0 file (up to 256 KiB). Check the name, choose the optional fields to share and confirm. The app reads only the file you select. Notes and photos stay out. You can also scan your own card or enter the details manually.
 
 ## Working on Taaruf
 
@@ -26,11 +28,23 @@ The repository uses npm workspaces with a single [lockfile](package-lock.json). 
 
 The [models](models), [tests](tests), [engineering checks](card-workflow) and [team docs](docs) are shared across workspaces. The browser runs OCR locally. Production hosting needs only `apps/web/dist/`.
 
+## Scan and save
+
+The [product specification](PRODUCT-DESIGN.md), [live inventory](FEATURE-AUDIT.csv) and [implementation checkpoint](card-workflow/PROGRESS.md) supersede the initial audit for current implementation status. The browser works without installing anything. The [installed Android and iOS projects](docs/mobile.md) add a local, user-confirmed contact editor. Opening the web preview by QR still uses the browser.
+
+In the installed app choose **Add to Contacts**, check the system editor and confirm there. Each successful result removes that person from the active selection to avoid adding them twice. If the editor does not report the outcome, check the address book before retrying. The app cannot search for existing contacts.
+
+During a batch, **Skip this photo** continues with the next one. **Retry photo** retries the failed or skipped work from this session. **Dismiss** releases that retry. **Cancel** stops the batch. In **Original & crop**, choose **Correct perspective** and position each corner before reading a slanted card. A flagged number requires checking against the photo, editing or removal. You can still skip that card and save the others.
+
+In **My card**, use **Choose what to share** before confirming. Mobile and other numbers from a photo start unchecked. Hidden details are discarded on confirmation. Any earlier copies shared outside the app remain with their recipients.
+
 ## Scan and download
 
 Choose **Business card** or **Staff ID badge** before scanning. On localhost or trusted HTTPS, tap **Live scan** and allow the camera. Hold a single card steady inside the frame until it captures. Turn off **Auto-capture** to use the shutter manually. If the camera is unavailable or you are using a plain HTTP Wi-Fi link, select **Take photo** or **Choose photos**. For a staff badge, hold one badge upright. Badge mode keeps the entire frame, reads an employee number beside or below its label, and puts the name and title first. The employee number is only for review. The app leaves its value out of contact files, profiles and reports. An optional diagnostic report can indicate whether a number was found.
 
-Check the crop and edit fields in place. To fix a missing name, title, company or employee number, open **Text from photo**, select a field and tap the printed line. Name is the default. The edit applies immediately. Use **Undo** before making another change to restore the previous value. For a single card, **Download contacts** confirms the visible details and downloads the contact immediately. Open the file to import it on the phone. **Scan another** opens the camera again and keeps the previous card in the session. **Confirm card** lets you keep reviewing a batch or use Share back without downloading yet.
+Check the crop and edit fields in place. To fix a missing name, title, company or employee number, open **Text from photo**, select a field and tap the printed line. Name is the default. The edit applies immediately. Use **Undo** before making another change to restore the previous value. When you have another card, choose **Keep & scan next**. This confirms the reviewed card for the current batch and opens the camera without creating a file. **Confirm card** moves through an existing batch or returns to the list. You can also choose **Scan another** from the list. Keep the tab open until you finish.
+
+For one reviewed card or the selected batch, **Add to Contacts** opens the system share sheet on browsers that support sharing vCards. Choose Contacts if it appears. Cancelling leaves the review in place. **Download .vcf** is available separately. Where file sharing is unavailable, choose **Download contacts**. Open `contacts.vcf` in Contacts and confirm the import. The app cannot verify whether the phone saved anything.
 
 If a crop looks blurred, retake it in good light and tap the text to focus. A number under an unfamiliar label can appear in **Additional fields**. When its format fits the selected country, compare it with the photo and choose **Use as phone** only if it is a phone number. This moves the original digits into a phone field. Verify its type before downloading.
 
@@ -98,7 +112,7 @@ Run `node tests/compare.mjs` after building to repeat the separate, synthetic en
 
 Run `npm run phone:kit` from the root and open `output/phone-kit.html`. Print three A4 pages at 100%. Cut out the ten fictional cards on page one. Keep the answer key and pilot worksheet with the facilitator. Record the commit, OS and browser versions on the second page. Use pass, fail or blocked per step. Record sanitized findings in [evidence](card-workflow/EVIDENCE.md).
 
-All native checks below are **unverified** for both iPhone Safari and Android Chrome. Use an isolated device contact book and fictional printed cards. Do not send messages.
+The [Android test record](card-workflow/EVIDENCE.md#android-and-p0-follow-up) covers the installed app on an Android 16 emulator. Physical browser imports remain separate. All native checks below are **unverified** for both iPhone Safari and Android Chrome. Use an isolated device contact book and fictional printed cards. Do not send messages.
 
 1. On first visit test camera permission, denial, portrait EXIF, gallery multi-select and low-memory cancellation. Capture ten cards across several photos. Verify each boundary, rotate and retry one crop, correct one digit and an Urdu name.
 2. Open the batch file in Contacts. Count records and compare names, scripts, digits, labels and extensions. Repeat with one deselection and an individual file.

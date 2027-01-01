@@ -107,7 +107,7 @@ export function Diagnostics({
             <small>MiniLM helped interpret the text on this device.</small>
           )}
           <small>
-            Confidence estimates text recognition. Check every digit.
+            This OCR score is not a probability of accuracy. Check every digit.
           </small>
           <details>
             <summary>Recognized text and fields on this phone</summary>

@@ -16,8 +16,12 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:workspaces": "playwright test --config tests/workspaces.config.ts",
+    "mobile:android": "npm run build && npm run cap -w @taaruf/web -- sync android",
+    "mobile:ios": "npm run build && npm run cap -w @taaruf/web -- sync ios",
     "phone:kit": "node tests/phone-kit.mjs",
     "fixtures": "node tests/fixtures.mjs",
+    "test:labs": "playwright test --config tests/experiments.config.ts",
+    "inventory": "node card-workflow/inventory.mjs",
     "verify": "node card-workflow/run.mjs verify"
   },
   "devDependencies": {

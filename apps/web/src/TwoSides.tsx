@@ -175,6 +175,7 @@ export function BothPhotos({
 }) {
   const [back, toggle] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [original, showOriginal] = useState(false);
   const sides = card.sides!;
   const current = back ? sides.back : sides.front;
   return (
@@ -186,12 +187,15 @@ export function BothPhotos({
       >
         {current.source && (
           <Picture
-            blob={current.source.crop}
+            blob={original ? current.source.photo : current.source.crop}
             alt={back ? "Back of card" : "Front of card"}
           />
         )}
       </button>
       <div className="row tools">
+        <button aria-pressed={original} onClick={() => showOriginal(!original)}>
+          {original ? "View crop" : "Original photo"}
+        </button>
         <button aria-pressed={!back} onClick={() => toggle(false)}>
           Front
         </button>

@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { readFileSync } from "node:fs";
 import jsQR from "jsqr";
+import ICAL from "ical.js";
+import { pickerPath } from "./picker";
 
 test("approved contact QR decodes locally, excludes private notes and can be hidden", async ({
   page,
@@ -13,6 +15,8 @@ test("approved contact QR decodes locally, excludes private notes and can be hid
   await page.getByLabel("Name or display label").fill("نور Lee");
   await page.getByLabel("Company").fill("Harbor Works");
   await page.getByLabel("Email", { exact: true }).fill("lee@example.org");
+  await page.getByLabel("Services", { exact: true }).fill("Private code");
+  await page.getByLabel("Include Services").uncheck();
   await page.getByText("Add field", { exact: true }).click();
   await page.getByLabel("Field label").fill("Locker");
   await page.getByLabel("Value for Locker").fill("Secret");
@@ -33,7 +37,7 @@ test("approved contact QR decodes locally, excludes private notes and can be hid
   );
   expect(qr?.data).toContain("FN:نور Lee");
   expect(qr?.data).toContain("EMAIL;TYPE=INTERNET:lee@example.org");
-  expect(qr?.data).not.toMatch(/Locker|Secret/);
+  expect(qr?.data).not.toMatch(/Locker|Secret|Private code/);
   expect(
     requests.every(
       (u) => u.startsWith("http://127.0.0.1:") && !u.includes("?"),
@@ -56,12 +60,28 @@ test("front edits survive merging, resolving a conflict and removing the back", 
   browserName,
 }) => {
   await page.goto("/");
+  // Start editing at the first opportunity. A delayed focus on the card
+  // counter used to redirect the next keystroke away from this input.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        'input[aria-label="Name or display label"]',
+      );
+      if (!input) return;
+      observer.disconnect();
+      input.focus();
+      input.select();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
   await page
     .locator("input[multiple]")
-    .setInputFiles("tests/images/single.png");
+    .setInputFiles(pickerPath("tests/images/single.png", browserName));
   const name = page.getByLabel("Name or display label");
   await expect(name).toHaveValue("Amber Birch");
-  await name.fill("Edited front");
+  await page.keyboard.insertText("Edited front");
+  await expect(name).toHaveValue("Edited front", { timeout: 2000 });
+  await expect(name).toBeFocused();
   const c = createCanvas(1200, 680),
     ctx = c.getContext("2d");
   ctx.fillStyle = "#fff";
@@ -81,6 +101,11 @@ test("front edits survive merging, resolving a conflict and removing the back", 
     buffer: c.toBuffer("image/png"),
   });
   await expect(page.getByText("Combine both sides?")).toBeVisible();
+  const front = page.getByRole("combobox", { name: "Name", exact: true });
+  await expect(front).toHaveValue("front");
+  await expect(front.locator("option:checked")).toHaveText(
+    "Front · Edited front",
+  );
   await page
     .getByRole("combobox", { name: "Email", exact: true })
     .selectOption("back", { timeout: 5000 });
@@ -105,6 +130,9 @@ test("front edits survive merging, resolving a conflict and removing the back", 
   const vcf = readFileSync(await (await file).path(), "utf8");
   expect(vcf.match(/BEGIN:VCARD/g)).toHaveLength(1);
   expect(vcf).toContain("robin@example.org");
+  const result = new ICAL.Component(ICAL.parse(vcf));
+  expect(result.getFirstPropertyValue("fn")).toBe("Edited front");
+  expect(result.getFirstPropertyValue("email")).toBe("robin@example.org");
   await expect(page.getByText("Contact file ready")).toBeVisible();
   await expect(page.getByText("Scan another")).toBeVisible();
   await page.getByText(/Edited front.*Edit/).click();
@@ -302,4 +330,234 @@ test("small-screen badge mode, keyboard switch and camera recovery", async ({
   expect((await choose).isMultiple()).toBe(true);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Staff ID badge")).toBeChecked();
+});
+
+for (const initial of [true, false]) {
+  test(
+    "sender consent survives Cancel when initially " +
+      (initial ? "remembered" : "temporary"),
+    async ({ page }) => {
+      await page.goto("/");
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const consent = page.getByLabel("Remember on this browser");
+      const stored = () =>
+        page.evaluate(() => localStorage.getItem("taaruf.sender.v1"));
+      await page.evaluate(() => localStorage.setItem("unrelated", "keep"));
+      await button("My card").click();
+      await button("Enter manually").click();
+      await page.getByLabel("Name or display label").fill("Test Owner");
+      await consent.setChecked(initial);
+      await button("Confirm my card").click();
+      await button("Edit").click();
+      await consent.setChecked(!initial);
+      await button("Cancel").click();
+      await expect
+        .soft(
+          page.getByText(
+            initial ? /Remembered on/ : "Available for this session only.",
+          ),
+        )
+        .toBeVisible({ timeout: 1200 });
+      if (!initial) {
+        await button("Edit").click();
+        await expect.soft(consent).not.toBeChecked({ timeout: 1200 });
+        await page.getByLabel("Company").fill("Cedar Works");
+        await button("Confirm my card").click();
+        expect(await stored()).toBeNull();
+      }
+      await button("Forget").click();
+      expect(await stored()).toBeNull();
+      await page.reload();
+      await button("My card").click();
+      await expect(button("Enter manually")).toBeVisible();
+      expect(await page.evaluate(() => localStorage.getItem("unrelated"))).toBe(
+        "keep",
+      );
+    },
+  );
+}
+
+test("sender consent removal failure keeps recovery available and guest work intact", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.locator("input[multiple]").setInputFiles({
+    name: "single.png",
+    mimeType: "image/png",
+    buffer: readFileSync("tests/images/single.png"),
+  });
+  await click("Confirm card");
+  await click("My card");
+  await click("Enter manually");
+  await page.getByLabel("Name or display label").fill("Test Owner");
+  await page.getByLabel("Remember on this browser").check();
+  await click("Confirm my card");
+  await click("Edit");
+  await page.getByLabel("Remember on this browser").uncheck();
+  await click("Cancel");
+  await click("Edit");
+  await expect(page.getByLabel("Remember on this browser")).toBeChecked();
+  await click("Cancel");
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function () {
+      Storage.prototype.removeItem = remove;
+      throw new DOMException("blocked", "SecurityError");
+    };
+  });
+  await click("Forget");
+  await expect(page.getByText(/Could not remove data/)).toBeVisible();
+  await expect(page.getByText(/Remembered on/)).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("taaruf.sender.v1")),
+  ).toContain("Test Owner");
+  await click("Edit");
+  await page.getByLabel("Remember on this browser").uncheck();
+  await click("Confirm my card");
+  expect(
+    await page.evaluate(() => localStorage.getItem("taaruf.sender.v1")),
+  ).toBeNull();
+  await click("Forget");
+  await click("Collect cards");
+  await expect(page.getByText("1 card · 1 selected")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Amber Birch/ })).toBeVisible();
+});
+
+test("sender consent permits clearing a temporary sender when storage is blocked", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    }),
+  );
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("My card");
+  await click("Enter manually");
+  await page.getByLabel("Name or display label").fill("Temporary Owner");
+  await click("Confirm my card");
+  await expect(
+    page.getByText("Available for this session only."),
+  ).toBeVisible();
+  await click("Forget");
+  await expect(page.getByText("Enter manually")).toBeVisible();
+  await expect(
+    page.getByText(/Browser storage could not be cleared/),
+  ).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Temporary Owner");
+});
+
+test("contact handoff offers a native sheet, preserves corrections on cancel and never downloads silently", async ({
+  page,
+}) => {
+  const files: string[] = [];
+  const downloads: string[] = [];
+  await page.exposeFunction("inspectFile", (text: string) => files.push(text));
+  await page.addInitScript(() => {
+    let attempt = 0;
+    Object.defineProperties(navigator, {
+      canShare: {
+        value: ({ files }: ShareData) =>
+          files?.length === 1 &&
+          files[0].name.endsWith(".vcf") &&
+          files[0].type.startsWith("text/vcard"),
+      },
+      share: {
+        value: async ({ files }: ShareData) => {
+          await Reflect.get(window, "inspectFile")(await files![0].text());
+          if (++attempt === 1) throw new DOMException("closed", "AbortError");
+        },
+      },
+    });
+  });
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+  await page.goto("/");
+  await page.locator("input[multiple]").setInputFiles({
+    name: "single.png",
+    mimeType: "image/png",
+    buffer: readFileSync("tests/images/single.png"),
+  });
+  const name = page.getByLabel("Name or display label");
+  await expect(name).toHaveValue("Amber Birch");
+  const add = page.getByRole("button", {
+    name: "Add to Contacts",
+    exact: true,
+  });
+  await expect(add).toBeVisible({ timeout: 2000 });
+  await name.fill("");
+  await expect(add).toBeDisabled();
+  await name.fill("نور Lee");
+  await add.click();
+  await expect(page.getByText(/Sharing cancelled/)).toBeVisible();
+  await expect(name).toHaveValue("نور Lee");
+  await add.click();
+  await expect(page.getByText(/Finish in Contacts/)).toBeVisible();
+  expect(files).toHaveLength(2);
+  expect(files[0]).toBe(files[1]);
+  expect(
+    new ICAL.Component(ICAL.parse(files[1])).getFirstPropertyValue("fn"),
+  ).toBe("نور Lee");
+  expect(downloads).toEqual([]);
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Download contacts", exact: true })
+    .click();
+  expect(readFileSync(await (await download).path(), "utf8")).toBe(files[1]);
+});
+
+test("keep and scan next retains the reviewed person without a download and exports only the selected batch", async ({
+  page,
+}) => {
+  const files: string[] = [];
+  const downloads: string[] = [];
+  page.on("download", (d) => downloads.push(d.suggestedFilename()));
+  await page.exposeFunction("inspectFile", (text: string) => files.push(text));
+  await page.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      mediaDevices: { value: undefined },
+      canShare: { value: () => true },
+      share: {
+        value: async ({ files }: ShareData) => {
+          await Reflect.get(window, "inspectFile")(await files![0].text());
+          throw new DOMException("blocked", "NotAllowedError");
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  const photo = (name: string) => ({
+    name,
+    mimeType: "image/png",
+    buffer: readFileSync("tests/images/" + name),
+  });
+  await page.locator("input[multiple]").setInputFiles(photo("single.png"));
+  await page.getByLabel("Name or display label").fill("First Person");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByText("Keep & scan next", { exact: true }).click();
+  await (await chooser).setFiles(photo("pair.png"));
+  await expect(page.getByText("Card 2 of 3")).toBeVisible();
+  await page.getByText("Confirm card", { exact: true }).click();
+  await page.getByText("Confirm card", { exact: true }).click();
+  await page.getByLabel("Include card 3").uncheck();
+  expect(files).toEqual([]);
+  await page.getByRole("button", { name: "Add 2 contacts" }).click();
+  await expect(page.getByText(/Sharing unavailable/)).toBeVisible();
+  expect(files).toHaveLength(1);
+  expect(files[0]).not.toMatch(/Kiran|3116820/);
+  expect(
+    ICAL.parse(files[0]).map((v: unknown[]) =>
+      new ICAL.Component(v).getFirstPropertyValue("fn"),
+    ),
+  ).toEqual(["First Person", "Robin Jade"]);
+  expect(downloads).toEqual([]);
+  const fallback = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download .vcf" }).click();
+  expect(readFileSync(await (await fallback).path(), "utf8")).toBe(files[0]);
 });

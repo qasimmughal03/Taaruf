@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import ICAL from "ical.js";
-import { vcards } from "@taaruf/shared/export";
+import { vcards, reviewedContact } from "@taaruf/shared/export";
 import { candidate, extract } from "@taaruf/shared/domain";
 const one = () => ({
   ...candidate({
@@ -11,6 +11,26 @@ const one = () => ({
   }),
   reviewed: true,
   selected: true,
+});
+it("passes only reviewed approved fields to the contact editor", () => {
+  const c = { ...one(), raw: "private", employeeNumber: "secret" };
+  c.fields.details = [
+    { label: "Zone", value: "East", include: true },
+    { label: "ID", value: "secret" },
+  ];
+  c.fields.website = "example.org";
+  const payload = reviewedContact(c);
+  expect(payload.notes).toBe("Zone: East");
+  expect(payload.website).toBe("https://example.org");
+  expect(payload.phones).toContainEqual({
+    number: "+922130000001",
+    label: "Fax",
+    ext: "42",
+  });
+  expect(JSON.stringify(payload)).not.toMatch(/secret|private/);
+  expect(() => reviewedContact({ ...c, selected: false })).toThrow();
+  expect(() => reviewedContact({ ...c, reviewed: false })).toThrow();
+  expect(() => reviewedContact({ ...c, fields: extract("") })).toThrow();
 });
 it("escapes, folds by bytes and round trips with ICAL", () => {
   const data = vcards([one()]);
@@ -23,6 +43,10 @@ it("escapes, folds by bytes and round trips with ICAL", () => {
   expect(card.getFirstPropertyValue("adr")).toContain(one().fields.address);
   expect(data).toContain("TYPE=WORK,FAX");
   expect(data).toContain("ext. 42");
+  const fax = card.getAllProperties("tel")[1];
+  expect(fax.getFirstValue()).toBe("+922130000001");
+  expect(fax.getParameter("x-taaruf-ext")).toBe("42");
+  expect(card.getFirstPropertyValue("note")).toContain("Fax +922130000001 ext. 42");
   expect(data.split("\r\nEND:VCARD")).toHaveLength(2);
 });
 it("only includes selected, explicitly reviewed and named contacts", () => {

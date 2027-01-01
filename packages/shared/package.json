@@ -7,11 +7,13 @@
     "./diagnostics": "./src/diagnostics.ts",
     "./domain": "./src/domain.ts",
     "./export": "./src/export.ts",
+    "./import": "./src/import.ts",
     "./profile": "./src/profile.ts",
     "./sides": "./src/sides.ts",
     "./reply": "./src/reply.ts"
   },
   "dependencies": {
+    "ical.js": "^2.2.1",
     "libphonenumber-js": "^1.13.19"
   }
 }

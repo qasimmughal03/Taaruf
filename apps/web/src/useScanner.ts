@@ -1,3 +1,4 @@
+import { android, detachCapture } from "./contactEditor";
 import { useRef, useState } from "react";
 import {
   blank,
@@ -9,12 +10,21 @@ import { crop, prepare, horizontalText } from "@taaruf/ocr/photos";
 import { contactScore, scannerEngine } from "@taaruf/ocr";
 import { startMeasurement, type Measurement } from "@taaruf/shared/diagnostics";
 type Job = { photo: Blob; boxes: Box[]; turn: number; replace?: string };
+type Retry = {
+  label: string;
+  task: Job | File;
+  whole: boolean;
+  badge: boolean;
+  message: string;
+};
 export function useScanner(diagnose = false) {
   const [failed, setFailed] = useState<Measurement>();
   const [cards, setCards] = useState<Candidate[]>([]);
   const [pendingBack, setPendingBack] = useState<Candidate>();
   const [current, setCurrent] = useState("");
   const [busy, setBusy] = useState("");
+  const [retries, setRetries] = useState<Retry[]>([]);
+  const [canSkip, setCanSkip] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const active = useRef<AbortController | null>(null);
   const card = cards.find((c) => c.id === current);
@@ -23,6 +33,7 @@ export function useScanner(diagnose = false) {
   }
   function clear() {
     setFailed(undefined);
+    setRetries([]);
     setPendingBack(undefined);
     setCards([]);
     setCurrent("");
@@ -36,6 +47,8 @@ export function useScanner(diagnose = false) {
     whole = false,
     badge = false,
     attach = false,
+    retry?: Retry,
+    retakeId?: string,
   ) {
     if (active.current) return;
     setFailed(undefined);
@@ -47,22 +60,38 @@ export function useScanner(diagnose = false) {
       if (diagnose) setFailed(startMeasurement(whole ? "whole" : "auto"));
       return;
     }
-    const controller = (active.current = new AbortController());
-    const { signal } = controller;
+    const queued = retries.filter((r) => r !== retry);
+    if (retry) setRetries([...queued]);
+    // Reuse the reader between photos. Skipping interrupts this reader only.
+    function startReader() {
+      const controller = new AbortController();
+      active.current = controller;
+      const { signal } = controller;
+      // AAPT expands assets ending in .gz during Android packaging.
+      const engine = scannerEngine(
+        signal,
+        (message) => {
+          if (!signal.aborted) setBusy(status + " · " + message);
+        },
+        !android,
+      );
+      const aborted = new Promise<never>((_, reject) =>
+        signal.addEventListener("abort", () => reject(Error("Cancelled")), {
+          once: true,
+        }),
+      );
+      return { engine, signal, aborted };
+    }
     let count = cards.length,
       first = "",
       status = "";
-    const engine = scannerEngine(signal, (message) => {
-      if (!signal.aborted) setBusy(status + " · " + message);
-    });
+    let reader = startReader();
+    setCanSkip(tasks.length > 1);
     setErrors([]);
     setBusy("Preparing photos…");
     function report(message: string) {
       setErrors((old) => [...old, message]);
     }
-    const aborted = new Promise<never>((_, reject) =>
-      signal.addEventListener("abort", () => reject(Error("Cancelled"))),
-    );
     let details: Measurement | undefined;
     let started = performance.now();
     function markFailure() {
@@ -78,26 +107,36 @@ export function useScanner(diagnose = false) {
             )
           : undefined;
         details = base;
-        const label = "Photo " + (index + 1) + " of " + tasks.length;
+        const { signal, engine, aborted } = reader;
+        const label =
+          retry?.label ?? "Photo " + (index + 1) + " of " + tasks.length;
+        status = label;
+        setBusy(label + " · Preparing photo…");
+        let remaining = task;
         try {
+          if (task instanceof File) remaining = await detachCapture(task);
           const job: Job =
-            task instanceof File
+            remaining instanceof File
               ? {
                   ...(await Promise.race([
-                    prepare(task, whole, base),
+                    prepare(remaining, whole, base),
                     aborted,
                   ])),
                   turn: 0,
+                  replace: retakeId,
                 }
-              : task;
+              : remaining;
           const { photo, boxes, replace } = job;
           for (const [i, box] of boxes.entries()) {
-            if (i > 0) started = performance.now();
+            if (i > 0) {
+              started = performance.now();
+              remaining = { photo, boxes: boxes.slice(i), turn: job.turn };
+            }
             details = base ? { ...base, boxes, stage: "crop" } : undefined;
             if (!attach && count >= 24 && !(replace && !i)) {
               report(
                 label +
-                  " · Session limit reached. Download and clear before adding the remaining cards.",
+                  " · Session limit reached. Save and clear before adding the remaining cards.",
               );
               return;
             }
@@ -192,6 +231,12 @@ export function useScanner(diagnose = false) {
               window.scrollTo(0, 0);
               return;
             }
+            if (retakeId && !result.raw.trim()) {
+              report(
+                "No readable text in the retake. Your original card is still here.",
+              );
+              return;
+            }
             const next = replace && !i ? { ...result, id: replace } : result;
             if (replace && !i) update(next);
             else {
@@ -204,13 +249,40 @@ export function useScanner(diagnose = false) {
             }
           }
         } catch (e) {
-          signal.throwIfAborted();
+          const skipped = signal.aborted && signal.reason === "skip";
+          if (skipped) {
+            void engine.close();
+            reader = startReader();
+          } else signal.throwIfAborted();
           markFailure();
-          report(
-            label +
-              " · " +
-              (e instanceof Error ? e.message : "Try a smaller photo."),
-          );
+          const message = skipped
+            ? "Skipped. Completed cards are still here."
+            : e instanceof Error
+              ? e.message
+              : "Try a smaller photo.";
+          const size = (item: Retry["task"]) =>
+            item instanceof File ? item.size : item.photo.size;
+          if (retakeId) report(message + " Your original card is still here.");
+          else if (attach || (!(task instanceof File) && !retry))
+            report(label + " · " + message);
+          else {
+            // Keep a bounded, in-memory retry queue. Never replay completed crops.
+            if (
+              queued.length >= 12 ||
+              queued.reduce((sum, r) => sum + size(r.task), size(remaining)) >
+                80000000
+            ) {
+              report(
+                label +
+                  " · " +
+                  message +
+                  " Retry storage full. Dismiss failed photos and choose this one again.",
+              );
+            } else {
+              queued.push({ label, task: remaining, whole, badge, message });
+              setRetries([...queued]);
+            }
+          }
         }
       }
     } catch {
@@ -220,6 +292,8 @@ export function useScanner(diagnose = false) {
         "Scan cancelled. Completed cards are still here. Add any remaining photos again.",
       );
     } finally {
+      const { signal, engine } = reader;
+      setCanSkip(false);
       if (signal.aborted) void engine.close();
       else await engine.close();
       active.current = null;
@@ -236,11 +310,26 @@ export function useScanner(diagnose = false) {
     setCurrent,
     pendingBack,
     setPendingBack,
+    retake: (file: File, original: Candidate) =>
+      scan(
+        [file],
+        true,
+        original.employeeNumber !== undefined,
+        false,
+        undefined,
+        original.id,
+      ),
     scanBack: (file: File) => scan([file], true, false, true),
     clear,
     scan,
     busy,
     cancel,
+    canSkip,
+    skipPhoto: () => active.current?.abort("skip"),
+    retries,
+    retryPhoto: (r: Retry) => scan([r.task], r.whole, r.badge, false, r),
+    dismiss: (r: Retry) =>
+      setRetries((old) => old.filter((item) => item !== r)),
     errors,
   };
 }

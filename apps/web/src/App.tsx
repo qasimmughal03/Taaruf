@@ -1,9 +1,9 @@
 import { ScanLine, ContactRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mine } from "./Mine";
-import { Reply } from "./ReplyForm";
-import type { Candidate } from "@taaruf/shared/domain";
-import { load } from "@taaruf/shared/profile";
+import { Reply, type Draft } from "./ReplyForm";
+import { mobiles } from "@taaruf/shared/reply";
+import { introduction, load } from "@taaruf/shared/profile";
 import { Collect } from "./Collect";
 import { useScanner } from "./useScanner";
 import "@fontsource/manrope/latin-500.css";
@@ -17,7 +17,18 @@ export function App() {
     own = useScanner();
   const [mine, setMine] = useState(false);
   const [sender, save] = useState(() => load());
-  const [target, setTarget] = useState<Candidate>();
+  const [draft, setDraft] = useState<Draft>();
+  const target =
+    draft && scanner.cards.find((c) => c.id === draft.id && c.reviewed);
+  // Re-read the current reviewed card. A retry, edit, removal or clear
+  // must not leave a usable draft pointing at an old recipient.
+  useEffect(() => {
+    if (draft && !target) setDraft(undefined);
+  }, [target, draft]);
+  function returnToReply() {
+    setMine(false);
+    window.scrollTo(0, 0);
+  }
   const empty = !scanner.cards.length && !scanner.busy;
   return (
     <>
@@ -89,14 +100,35 @@ export function App() {
         }
       >
         {mine ? (
-          <Mine scanner={own} sender={sender} save={save} />
-        ) : target ? (
+          <Mine
+            scanner={own}
+            sender={sender}
+            backToReply={draft?.open && target ? returnToReply : undefined}
+            save={(next) => {
+              // First-time setup keeps custom text. A removed or replaced
+              // profile must not leave its details in a personalized draft.
+              if (
+                draft &&
+                sender &&
+                (!next || introduction(sender) !== introduction(next))
+              )
+                setDraft({ ...draft, editedText: undefined });
+              save(next);
+            }}
+          />
+        ) : draft?.open && target ? (
           <Reply
             contact={target}
+            draft={draft}
+            change={setDraft}
+            createSender={() => {
+              setMine(true);
+              window.scrollTo(0, 0);
+            }}
             sender={sender}
             close={(edit) => {
               if (edit) scanner.setCurrent(target.id);
-              setTarget(undefined);
+              setDraft({ ...draft, open: false });
             }}
           />
         ) : (
@@ -105,7 +137,19 @@ export function App() {
             <Collect
               scanner={scanner}
               reply={(c) => {
-                setTarget(c);
+                const numbers = mobiles(c);
+                if (
+                  draft?.id === c.id &&
+                  (!draft.mobile || numbers.includes(draft.mobile))
+                ) {
+                  setDraft({ ...draft, open: true });
+                } else {
+                  setDraft({
+                    id: c.id,
+                    mobile: numbers.length === 1 ? numbers[0] : "",
+                    open: true,
+                  });
+                }
                 window.scrollTo(0, 0);
               }}
             />

@@ -1,31 +1,39 @@
 import { useState } from "react";
 import { Pencil, Share2, Copy } from "lucide-react";
+import { ImportContact } from "./ImportContact";
 import { CardQR } from "./CardQR";
 import { Collect } from "./Collect";
 import { Editor } from "@taaruf/ui/Fields";
 import { blank, candidate, problems, type Fields } from "@taaruf/shared/domain";
 import { forget, introduction, load, remember } from "@taaruf/shared/profile";
-import { contactFile, download } from "@taaruf/shared/export";
+import { android, shareOnAndroid } from "./contactEditor";
+import { contactFile, download, vcards } from "@taaruf/shared/export";
 import type { Scanner } from "./useScanner";
 export function Share({ sender, text }: { sender?: Fields; text: string }) {
   const [notice, set] = useState("");
   const card = sender
     ? [{ ...candidate(sender), reviewed: true, selected: true }]
     : [];
-  async function share() {
-    if (!sender) {
-      set("Create My card to share your contact file.");
-      return;
-    }
-    const files = [contactFile(card)];
+  async function share(file: boolean) {
+    set("");
     try {
-      if (navigator.canShare?.({ files })) await navigator.share({ files });
-      else {
-        download(card);
-        set("Attach the downloaded file separately.");
+      if (android) {
+        await shareOnAndroid(file ? { vcard: vcards(card) } : { text });
+      } else {
+        const payload = file ? { files: [contactFile(card)] } : { text };
+        if (!navigator.share || (file && !navigator.canShare?.(payload)))
+          throw new Error();
+        await navigator.share(payload);
       }
-    } catch {
-      set("Sharing closed. You can download the file instead.");
+      set("Check the receiving app to finish sharing.");
+    } catch (error) {
+      set(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "Sharing cancelled."
+          : file && !android
+            ? "File sharing unavailable. Download the contact or copy the text."
+            : "Sharing unavailable. Copy the text instead.",
+      );
     }
   }
   return (
@@ -45,11 +53,18 @@ export function Share({ sender, text }: { sender?: Fields; text: string }) {
           <Copy />
           Copy text
         </button>
-        <button onClick={share}>
-          <Share2 />
-          Share contact
-        </button>
+        {(android || typeof navigator.share === "function") && (
+          <button disabled={!text.trim()} onClick={() => share(false)}>
+            <Share2 /> Share text
+          </button>
+        )}
         {sender && (
+          <button onClick={() => share(true)}>
+            <Share2 />
+            Share contact
+          </button>
+        )}
+        {sender && !android && (
           <button onClick={() => download(card)}>Download contacts</button>
         )}
       </div>
@@ -57,42 +72,142 @@ export function Share({ sender, text }: { sender?: Fields; text: string }) {
     </>
   );
 }
+const optional = {
+  title: "Job title",
+  company: "Company",
+  services: "Services",
+  email: "Email",
+  website: "Website",
+  address: "Address",
+} as const;
+const keys = Object.keys(optional) as (keyof typeof optional)[];
+
 export function Mine({
   scanner,
   sender,
   save,
+  backToReply,
 }: {
   scanner: Scanner;
   sender?: Fields;
   save: (f?: Fields) => void;
+  backToReply?: () => void;
 }) {
   const [form, edit] = useState<Fields>();
-  const [opt, toggle] = useState(() => !!load());
+  const [remembered, setRemembered] = useState(() => !!load());
+  const [opt, toggle] = useState(false);
   const [error, warn] = useState("");
+  const [imported, setImported] = useState(false);
+  const [hidden, hide] = useState<string[]>([]);
+  const approved = form && {
+    ...form,
+    ...Object.fromEntries(
+      keys.filter((k) => hidden.includes(k)).map((k) => [k, ""]),
+    ),
+    phones: form.phones.filter((_, i) => !hidden.includes("phone" + i)),
+    details: form.details?.filter((d) => d.include === true),
+  };
+  function change(next: Fields) {
+    // Removing an earlier number must not expose a hidden one.
+    if (form && next.phones.length < form.phones.length) {
+      hide([
+        ...hidden.filter((k) => !k.startsWith("phone")),
+        ...next.phones.flatMap((p, i) =>
+          hidden.includes("phone" + form.phones.indexOf(p))
+            ? ["phone" + i]
+            : [],
+        ),
+      ]);
+    }
+    edit(next);
+  }
+  function choice(key: string, label: string) {
+    return (
+      <label className="row" key={key}>
+        <input
+          type="checkbox"
+          checked={!hidden.includes(key)}
+          onChange={(e) =>
+            hide(
+              e.target.checked
+                ? hidden.filter((k) => k !== key)
+                : [...hidden, key],
+            )
+          }
+        />
+        Include {label}
+      </label>
+    );
+  }
+  function beginEdit(fields: Fields, scanned = false) {
+    setImported(false);
+    hide(
+      scanned
+        ? fields.phones.flatMap((p, i) =>
+            p.label === "Mobile" || p.label === "Other" ? ["phone" + i] : [],
+          )
+        : [],
+    );
+    toggle(remembered);
+    edit(fields);
+    warn("");
+  }
   function accept(f: Fields) {
     try {
-      remember(f, opt);
+      if (remembered && !opt) forget();
+      else remember(f, opt);
+      setRemembered(opt);
       save(f);
       edit(undefined);
       scanner.clear();
       warn("");
+      backToReply?.();
     } catch {
-      warn("Storage unavailable. Uncheck Remember and try again.");
+      warn(
+        remembered && !opt
+          ? "Could not remove data. Clear this site’s browser storage."
+          : "Storage unavailable. Uncheck Remember and try again.",
+      );
     }
   }
   return (
     <>
+      {backToReply && !form && (
+        <button disabled={!!scanner.busy} onClick={backToReply}>
+          Back to reply
+        </button>
+      )}
       <h1>My card</h1>
       {error && <p className="warn">{error}</p>}
-      {form ? (
+      {form && approved ? (
         <div className="panel">
           <p className="lead">
             Include only the details you want to share. Leave optional fields
             blank.
           </p>
-          <Editor fields={form} mine onChange={edit} />
+          {imported && (
+            <p className="hint" role="status">
+              Check your name and select the details to include below. We import
+              one email, website and address. Notes, photos and unsupported
+              links stay out.
+            </p>
+          )}
+          <Editor fields={form} mine onChange={change} />
+          {(keys.some((k) => form[k]) || form.phones.length > 0) && (
+            <fieldset className="sharing-fields">
+              <legend>Choose what to share</legend>
+              <p className="hint">
+                Only checked details join your name in My card, QR, messages and
+                saved profile. Unchecked details are discarded when you confirm.
+              </p>
+              {keys.map((k) => form[k] && choice(k, optional[k]))}
+              {form.phones.map((p, i) =>
+                choice("phone" + i, p.label + " " + p.value),
+              )}
+            </fieldset>
+          )}
           <h2>Introduction</h2>
-          <pre>{introduction(form)}</pre>
+          <pre dir="auto">{introduction(approved)}</pre>
           <label className="row">
             <input
               type="checkbox"
@@ -106,11 +221,19 @@ export function Mine({
             browser data removes them.
           </p>
           <div className="sticky row">
-            <button onClick={() => edit(undefined)}>Cancel</button>
+            <button
+              onClick={() => {
+                edit(undefined);
+                warn("");
+                backToReply?.();
+              }}
+            >
+              Cancel
+            </button>
             <button
               className="primary"
-              disabled={!!problems(form).length}
-              onClick={() => accept(form)}
+              disabled={!!problems(approved).length}
+              onClick={() => accept(approved)}
             >
               Confirm my card
             </button>
@@ -123,12 +246,12 @@ export function Mine({
           <CardQR sender={sender} />
           <Share sender={sender} text={introduction(sender)} />
           <p>
-            {opt
-              ? "Remembered on this browser only."
-              : "Available until you reload or close this tab."}
+            {remembered
+              ? "Remembered on this device only."
+              : "Available for this session only."}
           </p>
           <div className="row">
-            <button onClick={() => edit(sender)}>
+            <button onClick={() => beginEdit(sender)}>
               <Pencil />
               Edit
             </button>
@@ -136,15 +259,22 @@ export function Mine({
               className="danger"
               onClick={() => {
                 try {
-                  if (opt) forget();
-                  toggle(false);
-                  save();
-                  scanner.clear();
+                  forget();
+                  warn("");
                 } catch {
+                  if (remembered) {
+                    warn(
+                      "Could not remove data. Clear this site’s browser storage.",
+                    );
+                    return;
+                  }
                   warn(
-                    "Could not remove data. Clear this site’s browser storage.",
+                    "Removed from this tab. Browser storage could not be cleared. Check your site settings.",
                   );
                 }
+                setRemembered(false);
+                save();
+                scanner.clear();
               }}
             >
               Forget
@@ -156,15 +286,31 @@ export function Mine({
           {!scanner.cards.length && !scanner.busy && (
             <>
               <p className="lead">
-                Create a portable introduction from your visiting card.
+                Scan your card, import one .vcf file or enter your details.
               </p>
-              <button className="outline" onClick={() => edit(blank())}>
-                <Pencil />
-                Enter manually
-              </button>
+              <div className="row">
+                <ImportContact
+                  choose={(fields) => {
+                    beginEdit(fields);
+                    setImported(true);
+                    hide([
+                      ...keys.filter((k) => fields[k]),
+                      ...fields.phones.map((_, i) => "phone" + i),
+                    ]);
+                  }}
+                />
+                <button className="outline" onClick={() => beginEdit(blank())}>
+                  <Pencil />
+                  Enter manually
+                </button>
+              </div>
             </>
           )}
-          <Collect scanner={scanner} mine confirm={(c) => edit(c.fields)} />
+          <Collect
+            scanner={scanner}
+            mine
+            confirm={(c) => beginEdit(c.fields, true)}
+          />
         </>
       )}
     </>

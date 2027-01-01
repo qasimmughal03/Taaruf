@@ -1,6 +1,28 @@
 # Taaruf progress
 
-Current node **release**. [TF-033](EVIDENCE.md#mobile-scan-flow) simplified the camera, single-card review and import screens. `npm run verify` passed all eight stages with 34 unit tests and 29 browser cases. Physical phone permission and native import checks remain open in [#4](https://github.com/qasimmughal03/Taaruf/issues/4).
+## Active work · physical P0 checks and local P1 implementation
+
+Read [the implementation ledger](../docs/product-audit/04-implementation.md), [current 83-row inventory](../FEATURE-AUDIT.csv) and [latest measurements](EVIDENCE.md#contact-handoff-and-first-p1-checks). Preserve the working tree, including untracked mobile projects and prior tasks TF-034 through TF-040. The first three audit reports are historical.
+
+**Checkpoint on 1 January 2027.** P0 has 27/28 verified within the recorded environments. SHR01 passed with a fictional, preloaded Android conversation and no sends. EXP03 remains partial pending physical Android and iPhone checks. Android 16 emulator imports of 10 and 9 contacts passed after fixing extension digits appended to work numbers. The five-person pilot stays on hold.
+
+**P1 started.** OWN05 allows import of one existing contact into My card and field approval. CAP11 recovers a limited overlapping pair with required review. CAP10 preserves edits and source images, but Urdu identity fields still fail. The isolated bilingual models lost phone lines. No experimental weights are in the app. P1 counts are 2 verified, 7 partial and 9 absent.
+
+**Current test build.** `output/Taaruf-1.1.0-debug.apk` passed its Android instrumented test, signature verification, 28 packaged asset comparisons and an offline Android DocumentsUI single-file test. Treat this as a debug build with fictional data. The accepted Android SDK is in `output/android-build/sdk` and JDK 21 under `output/ship-local/portable`. Generated files stay out of Git.
+
+**Resume sequence**
+
+1. Run `git status --short`, `node card-workflow/run.mjs status` and `npm run inventory`. Check the latest release results below. Preserve all contributor changes.
+2. Prioritize [TF-004](../docs/mobile.md) on isolated physical address books. Test the installed editor, cancellation and Chrome import on Android, then a signed macOS/Xcode iOS build and Safari import. Run `npm test -- tests/handoff.test.ts` for independent fictional 10/9 sets. Record exact names, numbers, labels, extensions, exclusions and elapsed times. Do not infer device success from the emulator.
+3. While awaiting hardware, continue P1 with SHR10. Reproduce remembered sender recovery after clearing browser storage, preview both people, require approval and keep a one-way exit. Next test SHR05 using intercepted draft routes with no sends. Keep hosted and group features gated on the privacy and access checks in the ledger.
+4. For CAP10, run the Chromium scan coverage test, then `node tests/experiments/urdu.mjs --extended` with the cached files. Compare region-level identity suggestions without replacing recognized numbers. Extend varied development photos separately from the frozen set. Preserve the J4 obscured-digit checks.
+5. Run `npm run verify`, `npm run test:workspaces` and `npm run test:labs` serially. Update the CSV, evidence and this checkpoint. No live contact delivery or external publishing.
+
+**Latest release checks.** Eight gates passed across runs, 44 unit and 84 browser cases. `npm run verify` first exposed two stale consent text locators, then passed seven gates and stopped on a missing return type. After correcting it, `node card-workflow/run.mjs check scan`, `java tests/AndroidBundle.java` and `node card-workflow/gates/release.mjs` passed on the rebuilt assets. See local logs `output/android-build/jan-final.log` and `jan-confirm.log`. Workspace checks passed 2/2 and isolated lab cases passed 6/6. No physical-device or delivery claim.
+
+## Prior release baseline
+
+Prior node **release**. [TF-033](EVIDENCE.md#mobile-scan-flow) simplified the camera, single-card review and import screens. `npm run verify` passed all eight stages with 34 unit tests and 29 browser cases. Physical phone permission and native import checks remain open in [#4](https://github.com/qasimmughal03/Taaruf/issues/4).
 
 ## Sprint 1
 

@@ -52,6 +52,7 @@ export function combineSides(
     selected: false,
     raw: [front.raw, back.raw].filter(Boolean).join("\n"),
     readings: [...(front.readings ?? []), ...(back.readings ?? [])],
+    glare: front.glare || back.glare,
     softFocus: front.softFocus || back.softFocus,
     employeeNumber: preferBack.has("employeeNumber")
       ? back.employeeNumber

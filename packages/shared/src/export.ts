@@ -25,13 +25,42 @@ function fold(line: string) {
   }
   return out + "\r\n";
 }
+// The native editor and file exporter share the same allowlist. Never pass
+// the candidate, original OCR, source photo or unchecked details to a plugin.
+export function reviewedContact({ selected, reviewed, fields: f }: Candidate) {
+  if (!selected || !reviewed || problems(f).length)
+    throw Error("Review required");
+  return {
+    name: f.name,
+    company: f.company,
+    title: f.title,
+    phones: f.phones.map(({ value, label, ext }) => ({
+      label,
+      number: numberInfo(value, f.country)!.number,
+      ext,
+    })),
+    email: f.email,
+    website:
+      !f.website || /^https?:\/\//i.test(f.website)
+        ? f.website
+        : "https://" + f.website,
+    address: f.address,
+    notes: [f.services, ...includedDetails(f)].filter(Boolean).join("\n"),
+  };
+}
+
 export function vcards(cards: Candidate[]) {
   const selected = cards.filter((c) => c.selected);
   if (!selected.length) throw Error("Select a card");
   return selected
-    .map(({ reviewed, fields: f }) => {
-      if (!reviewed || problems(f).length) throw Error("Review required");
-      const notes = [f.services, ...includedDetails(f)]
+    .map(reviewedContact)
+    .map((f) => {
+      const notes = [
+        ...f.phones
+          .filter((p) => p.ext)
+          .map((p) => p.label + " " + p.number + " ext. " + p.ext),
+        f.notes,
+      ]
         .filter(Boolean)
         .join("\n");
       return [
@@ -41,6 +70,8 @@ export function vcards(cards: Candidate[]) {
         "N:" + escape(f.name) + ";;;;",
         f.company && "ORG:" + escape(f.company),
         f.title && "TITLE:" + escape(f.title),
+        // Android can concatenate "ext. 42" into the dialable number.
+        // Keep TEL numeric. Notes survive readers that ignore extension metadata.
         ...f.phones.map(
           (p) =>
             "TEL;TYPE=" +
@@ -50,16 +81,12 @@ export function vcards(cards: Candidate[]) {
               Mobile: "CELL",
               Other: "VOICE",
             }[p.label] +
+            (p.ext ? ";X-TAARUF-EXT=" + p.ext : "") +
             ":" +
-            numberInfo(p.value, f.country)!.number +
-            (p.ext ? " ext. " + p.ext : ""),
+            p.number,
         ),
         f.email && "EMAIL;TYPE=INTERNET:" + escape(f.email),
-        f.website &&
-          "URL:" +
-            (/^https?:\/\//i.test(f.website)
-              ? f.website
-              : "https://" + f.website),
+        f.website && "URL:" + f.website,
         f.address && "ADR;TYPE=WORK:;;" + escape(f.address) + ";;;;",
         notes && "NOTE:" + escape(notes),
         "END:VCARD",

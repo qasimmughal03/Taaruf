@@ -3,14 +3,76 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Editor } from "@taaruf/ui/Fields";
 import { readFileSync } from "node:fs";
-import { dimensions, regions, softFocus, frameGuide } from "@taaruf/ocr/photos";
+import {
+  possibleGlare,
+  projection,
+  dimensions,
+  regions,
+  softFocus,
+  frameGuide,
+} from "@taaruf/ocr/photos";
 import { readLayout } from "@taaruf/ocr/layout";
 
 import { candidate, blank } from "@taaruf/shared/domain";
 import { combineSides } from "@taaruf/shared/sides";
+
+it("suggests a split only with similar peers, two ink blocks and a clean gutter", () => {
+  const pixels = new Uint8ClampedArray(400 * 400 * 4);
+  function rect(x: number, y: number, w: number, h: number, value: number) {
+    for (let row = y; row < y + h; row++)
+      pixels.fill(value, 4 * (row * 400 + x), 4 * (row * 400 + x + w));
+  }
+  const split = () =>
+    regions(pixels, 400, 400).filter((box) => box.suggestedSplit);
+  rect(30, 20, 310, 90, 255);
+  rect(65, 40, 75, 15, 0);
+  rect(221, 40, 75, 15, 0);
+  expect(split()).toHaveLength(0);
+  for (const x of [25, 211])
+    for (const y of [140, 270]) rect(x, y, 165, 90, 255);
+  expect(split()).toHaveLength(2);
+  rect(127, 40, 100, 15, 0);
+  expect(split()).toHaveLength(0);
+  rect(30, 20, 310, 90, 255);
+  expect(split()).toHaveLength(0);
+});
 import { vcards } from "@taaruf/shared/export";
 import { remember } from "@taaruf/shared/profile";
 import { makeReport, startMeasurement } from "@taaruf/shared/diagnostics";
+it("distinguishes a clipped spot from unmarked white paper or an isolated pixel", () => {
+  const pixels = new Uint8ClampedArray(200 * 200 * 4).fill(255);
+  expect(possibleGlare(pixels, 200, 200)).toBe(false);
+  pixels.fill(140);
+  pixels.fill(255, 80400, 80404);
+  expect(possibleGlare(pixels, 200, 200)).toBe(false);
+  for (let y = 90; y < 111; y++)
+    pixels.fill(255, (y * 200 + 90) * 4, (y * 200 + 111) * 4);
+  expect(possibleGlare(pixels, 200, 200)).toBe(true);
+});
+it("maps a trapezoid without crossing edges and rejects degenerate crops", () => {
+  const points: [number, number][] = [
+    [0.1, 0.1],
+    [0.9, 0.1],
+    [1, 0.9],
+    [0, 0.9],
+  ];
+  const map = projection(points)!;
+  [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ].forEach(([x, y], i) =>
+    map(x, y).forEach((v, j) => expect(v).toBeCloseTo(points[i][j], 8)),
+  );
+  expect(map(0.5, 0.5)[1]).toBeCloseTo(0.45555555, 6);
+  expect(
+    projection([points[0], points[2], points[1], points[3]]),
+  ).toBeUndefined();
+  expect(
+    projection([points[0], points[1], points[2], points[2]]),
+  ).toBeUndefined();
+});
 const line = (text: string, x = 0, y = 0, width = 135) => ({
   text,
   confidence: 96,
@@ -342,6 +404,8 @@ it("shows only weak readings and removes the cue after a correction", () => {
     );
   const before = render("03001234567");
   expect(before.match(/check-read/g)).toHaveLength(1);
-  expect(before).toContain("Check · 91%");
+  expect(before).toContain("Check photo");
+  expect(before).toContain("OCR score 91/100");
+  expect(before).not.toContain("91%");
   expect(render("03001234568")).not.toContain("check-read");
 });

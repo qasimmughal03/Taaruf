@@ -32,22 +32,30 @@ Run `npm ci` from the root to install and link every workspace. The root command
 
 If switching owners, leave the branch and last commit, what works, the failing command or missing decision and the next action. The next person acknowledges the handoff before editing. Keep one issue per outcome. Give genuinely independent follow-ups new IDs.
 
+Run `npm run inventory` for the 83-row status check. Keep the live inventory in the root, with the original feature order and acceptance text. Use [the execution ledger](product-audit/04-implementation.md) for dependencies and later experiments. `npm run test:labs` exercises fictional loopback experiments separately from the shipping build.
+
 ## Choose the smallest useful check
 
-Use Node 24 and the locked npm dependencies. See [local setup](../README.md#local-setup) for browser installation and Windows command names.
+Use Node 24, the root lockfile and [local setup](../README.md#local-setup). On Windows use `npm.cmd` and `npx.cmd` if necessary. Run from the repository root. Build first with `npm run build` for a new checkout or after changing browser code. Fast browser checks reuse that build. No hosted CI configuration is present. Local verification is the source of evidence.
 
-| Change | Fast check | Integration check |
-| --- | --- | --- |
-| Package exports, build paths or app commands | `npm run typecheck` and `npm run build` | `npm run test:workspaces` |
-| Parsing and number validation | `npx vitest run tests/core.test.ts` | `node card-workflow/run.mjs check core` |
-| Cropping, OCR or field discovery | `npx vitest run tests/scan.test.ts` | `node card-workflow/run.mjs check scan` |
-| Review or manual corrections | `npm run build` then `npx playwright test review.spec --project chromium` | `node card-workflow/run.mjs check review` |
-| vCard output | `npx vitest run tests/export.test.ts` | `node card-workflow/run.mjs check export` |
-| Sender or reply | `npx vitest run tests/mine.test.ts tests/reply.test.ts` | `node card-workflow/run.mjs check reply` |
-| Accuracy or end-to-end behavior | `npm run build` then `npx playwright test quality.spec --project chromium` | `node card-workflow/run.mjs check quality` |
-| Documentation | Resolve changed links and run `git diff --check` | Test any changed setup instructions in a clean copy |
+| User outcome | Entry → owning code | Focused command | Integration gate and manual proof |
+| --- | --- | --- | --- |
+| Pick or capture a card | `Collect` → `LiveCamera`, OCR `liveFrame`, `prepare`, `regions` | `npm run test:browser -- sprint.spec.ts -g camera --project=chromium` | review · test physical camera, permission denial and portrait framing |
+| Recover each person's fields | `useScanner.scan` → `scannerEngine`, `readLayout`, `pairLines`, `extract` | `npx vitest run tests/core.test.ts tests/scan.test.ts` | scan · compare source, raw digits, language, rotation and worker failures |
+| Correct a crop, retry or add another photo | `Source`, `Collect` → `useScanner`, `Editor`, `combineSides` | `npm run test:browser -- review.spec.ts --project=chromium` | review · preserve neighbors and inspect controls with a phone keyboard |
+| Contact editor on installed phones | `ContactAction` → `reviewedContact` → `ContactEditorPlugin` | `npm run test:browser -- native.spec.ts --workers=1` | review · simulated bridge only. See [device checks](mobile.md) |
+| Retry, perspective and sensitive values | `useScanner`, `Source`, `phoneChecks`, `Mine` | `npm run test:browser -- continuity.spec.ts approval.spec.ts --workers=1` | review and scan · check edited identities, warnings, opt-outs and parsed output |
+| Download selected contacts | `Collect` → `ContactAction` → `download`, `contactFile`, `vcards` | `npm run test:browser -- ship.spec.ts --project=chromium` | export for serializer, review for browser · parse the VCF and verify OS import separately |
+| Approve, remember or forget a sender | `Mine.accept` → `remember`, `load`, `forget`, `CardQR` | `npm run test:browser -- sprint.spec.ts -g "sender consent"` | mine and review · run `npx vitest run tests/mine.test.ts`, inspect storage after reload and decode QR with a second device |
+| Preview one introduction | `App` → `Reply`, `Share` → `introduction`, `mobiles`, `link` | `npm run test:browser -- journey.spec.ts -g "draft return"` | reply and quality · run `npx vitest run tests/reply.test.ts`, intercept the destination and cancel any native handoff |
+| Check accuracy and the ten-person flow | OCR worker → `score`, `Collect`, `Reply` | `npx vitest run tests/quality.test.ts` checks scoring only | quality · inspect `output/results.json`, imports, retrieval and elapsed time |
+| Report a scan problem privately | `Diagnostics` → `makeReport`, preview middleware | `npm run test:browser -- scan.spec.ts -g diagnosis --project=chromium` | scan · verify opt-in, redaction and expiry on an isolated preview |
+| Start each workspace safely | root scripts → Vite config, OCR assets, optional API | `npm run typecheck` and `npm run test:workspaces` | release · check the production asset paths and that reporting is off |
+| Keep docs usable | [Architecture](architecture.md) and [workflow skill](../.agents/skills/ship/SKILL.md) | `git diff --check` and verify local links | check setup instructions in a clean copy |
 
-`node card-workflow/run.mjs status` lists gates and dependencies. It never proves a pass. A named check runs its dependencies. For release verification run `npm run verify` once from the repository root. Plain Playwright runs use the existing build. The test preview binds to `127.0.0.1:4198`, so serialize browser suites on the same host.
+**Shortest end-to-end proof.** [ship.spec.ts](../tests/ship.spec.ts) sends the development pair through OCR at 360 px. The reviewer corrects one digit, enters the same office line on both records and excludes the second. The test independently parses the downloaded bytes with ical.js. A shared office line must leave two separate candidates. The one exported person must retain the corrected mobile, office number and email. The command in the download row skips the image benchmark.
+
+For a gate named above run `node card-workflow/run.mjs check <node>`. The [graph](../card-workflow/graph.json) includes prerequisites. `node card-workflow/run.mjs status` inventories gates only. Run `npm run verify` for all stages including the expensive benchmark, ten-card journey, type check, lint and bundle inspection. Run the workspace smoke check separately after build when changing startup or dependencies. Serialize browser commands using port 4198, Vite locks or shared output. Check nonzero test counts, errors and skips. Use [the phone checklist](../README.md#https-phone-checklist) for physical acceptance. Keep task records local when publication has not been authorized.
 
 ## Before review
 

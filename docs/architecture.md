@@ -2,7 +2,11 @@
 
 [Run locally](../README.md#local-setup) · [Claim work](task.md) · [Open problems](todo.md) · [Measurements](../card-workflow/EVIDENCE.md)
 
-Taaruf is a static React and TypeScript app. The phone downloads the application and model files from the host. The browser reads the photo, proposes fields and builds the contact file. The user reviews each person before export or sharing. There is no account service or shared contact store.
+Taaruf uses a static React and TypeScript app. Android and iOS bundle that same build through [Capacitor](mobile.md). Browser sessions load the application and model files from the host. Installed apps carry the assets locally. Android packaging expands the backup OCR language file. The app passes that packaging choice to the reader without introducing a native dependency into the OCR workspace. The browser reads the photo, proposes fields and builds the contact file. The user reviews each person before export or sharing. There is no account service or shared contact store.
+
+Only an explicit user action opens the system editor or a share sheet. The [shared projection](../packages/shared/src/export.ts) validates selection and review, normalizes phone numbers and explicitly selects output fields. The contact editor receives no candidate ID, image, OCR dump, unchecked details or employee number. The native plugin does not query contacts. The editor and its destination account control the final save and any account sync. A browser share returning successfully does not imply import.
+
+A scan uses one active reader. Skipping closes that reader and resumes the queue with a fresh controller. Up to 12 skipped or failed jobs can retain up to 80 MB of input files or remaining crop photos in memory until retry, dismissal, clearing or page exit. A full queue leaves existing retries intact and prompts for reselection. A recoverable allocation failure during preparation gets one smaller decode attempt. A failed single-card retake preserves the previous card. Each scanner maintains its own queue. Android's app-specific camera JPEGs and temporary outbound vCards have separate [cleanup rules](mobile.md#temporary-files-and-cancellation). The local plugin manages those files on capture, sharing and startup. Manual perspective correction uses normalized corners of the original image and an inverse projective map in [perspective.ts](../packages/ocr/src/perspective.ts). The photo stays available for framing and retries.
 
 ## Workspace boundaries
 
@@ -53,7 +57,7 @@ The MiniLM step runs at most once per PaddleOCR reading. The arrows describe the
 | Readable text went into the wrong field | [layout.ts](../packages/ocr/src/layout.ts) | [discover.ts](../packages/ocr/src/discover.ts) for pairing, [semantics.ts](../packages/ocr/src/semantics.ts) for text similarity and [domain.ts](../packages/shared/src/domain.ts) for standard fields |
 | Correcting or selecting a card is awkward | [Collect.tsx](../apps/web/src/Collect.tsx) and [Fields.tsx](../packages/ui/src/Fields.tsx) | [App.tsx](../apps/web/src/App.tsx) and [style.css](../apps/web/src/style.css) |
 | Export format, validation or duplicates | [export.ts](../packages/shared/src/export.ts) and [domain.ts](../packages/shared/src/domain.ts) | [Independent parsing tests](../tests/export.test.ts) |
-| My card, consent or a WhatsApp draft | [Mine.tsx](../apps/web/src/Mine.tsx) and [profile.ts](../packages/shared/src/profile.ts) | [ReplyForm.tsx](../apps/web/src/ReplyForm.tsx) and [reply.ts](../packages/shared/src/reply.ts) |
+| My card, consent or a WhatsApp draft | [Mine.tsx](../apps/web/src/Mine.tsx) and [profile.ts](../packages/shared/src/profile.ts) | [App.tsx](../apps/web/src/App.tsx) owns the temporary draft. [ReplyForm.tsx](../apps/web/src/ReplyForm.tsx) and [reply.ts](../packages/shared/src/reply.ts) preview and address it. |
 | Missing or rejected diagnostic report | [ScanReport.tsx](../apps/web/src/ScanReport.tsx) | [Report builder](../packages/shared/src/diagnostics.ts) and [preview validator](../apps/api/src/diagnostic-preview.ts) |
 
 ## Contracts to preserve
@@ -66,11 +70,15 @@ The MiniLM step runs at most once per PaddleOCR reading. The arrows describe the
 - PaddleOCR samples contrast transitions before handing pixels to the worker. A soft crop shows a retake hint. Only the user can move an unassigned number into a phone field. Unknown labels, ID-like values and low-confidence guesses require review.
 - The review score for a scan is separate from OCR confidence. A high mean line score cannot prove that a word, digit or field assignment is correct. Never infer a missing digit from a plausible phone format.
 
+- In a dense photograph [photos.ts](../packages/ocr/src/photos.ts) can propose a vertical split inside an unusually wide region when four or more similar neighbors establish scale, both halves contain ink and there is a clear gutter near the middle. Both regions retain an in-memory `suggestedSplit` flag for manual review. This cannot recover covered text.
+
 ### Camera, review and sharing
 
 - [LiveCamera](../apps/web/src/LiveCamera.tsx) requests video only after user interaction. [Frame guidance](../packages/ocr/src/photos.ts) samples a small preview and requires a single steady, sharp region for auto-capture. Manual capture bypasses the guidance. Closing the dialog, hiding the page or taking a photo releases the stream. The resulting JPEG enters the existing scan queue.
 - [Layout analysis](../packages/ocr/src/layout.ts) checks neighboring fragments for geometric proximity and valid phone or email formats. Raw OCR remains available. [Fields](../packages/ui/src/Fields.tsx) shows the weakest matching line score below 85, or below 95 for phone and employee numbers. Values without a matching reading have no score.
 - [TwoSides](../apps/web/src/TwoSides.tsx) holds a second scan for approval. [combineSides](../packages/shared/src/sides.ts) preserves a front snapshot, deduplicates numbers with their extensions and invalidates review. Only the single merged candidate can be exported. Diagnostic reports cover the original front.
+- [ImportContact](../apps/web/src/ImportContact.tsx) reads a single user-selected file locally. [readContact](../packages/shared/src/import.ts) uses a lazy-loaded ical.js parser for UTF-8 vCard 3.0/4.0, limited to 256 KiB and 24 phone entries. It projects a name, organization, title, phones and first email, website and postal address into the editor. No notes, photos, remote lookups or contact list. Optional fields start unchecked. Confirmation discards excluded data. Remembering the result requires separate consent.
+- [reviewedContact](../packages/shared/src/export.ts) keeps the number and extension separate for native editors. For portable vCards the TEL value contains only the base number. An optional X-TAARUF-EXT parameter supports round trips and labeled extension text in NOTE supports readers that drop custom parameters. Embedding extension text inside TEL produced a different dialable number on Android.
 - [CardQR](../apps/web/src/CardQR.tsx) renders the confirmed sender through the shared vCard serializer. The lazy-loaded encoder produces a local PNG. Above 1,400 UTF-8 bytes the screen offers the existing contact download instead.
 
 ### Field ownership and consent
@@ -82,7 +90,8 @@ The MiniLM step runs at most once per PaddleOCR reading. The arrows describe the
 | Standard fields | [Fields](../packages/shared/src/domain.ts) drives validation, profile editing and vCard export. Pakistan is the editable default for local numbers. Extensions stay separate. |
 | Employee number | Dedicated review-only value outside shared fields. Never add it automatically to notes, phone numbers or profiles. |
 | Additional fields | Printed labels can be arbitrary. MiniLM ranks broad meanings for ambiguous text. Suggested pairs remain editable. Include only explicitly checked details in vCard notes or My card output. |
-| Sender profile | Confirmed sender fields persist in browser storage only after opt-in. Forget removes the saved profile. A downloaded file is under the device owner's control. |
+| Sender profile | Confirm commits the Remember choice. Cancel leaves the prior choice intact. Forget removes the sender key independently of the editor and reports storage failures. A downloaded file is under the device owner's control. |
+| Reply draft | One edited message and selected mobile stay in memory for the reviewed card ID across navigation. An untouched introduction follows My card. Changing recipients, invalidating review, removing the sender or clearing the batch discards stale text. Message edits leave the separate confirmed contact file unchanged. |
 | WhatsApp | Only a reviewed mobile recipient can be selected. Show the exact text and number before the user opens one draft. A file share is a separate action. |
 
 ### Runtime boundaries

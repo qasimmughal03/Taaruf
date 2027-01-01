@@ -41,7 +41,7 @@ export function LiveCamera({
       if (closed) return;
       stop();
       fail(
-        "Camera unavailable. Allow camera access in your browser or choose a photo below.",
+        "Camera unavailable. Allow camera access in settings or choose a photo below.",
       );
     }
     function hide() {

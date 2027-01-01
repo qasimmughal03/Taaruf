@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   Camera,
   Images,
@@ -12,8 +12,10 @@ import {
   ContactRound,
   ShieldCheck,
   Lightbulb,
-  CircleCheck,
+  UserRoundPlus,
 } from "lucide-react";
+import { installedApp } from "./contactEditor";
+import { ContactAction, type Handoff } from "./ContactAction";
 import { LiveCamera } from "./LiveCamera";
 import { BackReview, BothPhotos, SidePicker } from "./TwoSides";
 
@@ -22,6 +24,9 @@ import { Editor } from "@taaruf/ui/Fields";
 import {
   duplicate,
   numberInfo,
+  phoneChecks,
+  textFields,
+  textChecks,
   problems,
   type Candidate,
 } from "@taaruf/shared/domain";
@@ -66,6 +71,7 @@ function PhotoText({
     if (current === line) return;
     const after = {
       ...card,
+      editedFields: [...new Set([...(card.editedFields ?? []), target])],
       reviewed: false,
       selected: false,
       ...(badge
@@ -204,17 +210,34 @@ export function Collect({
   reply?: (c: Candidate) => void;
 }) {
   const { cards, card, busy } = s;
+  const retake = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null),
     album = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState("");
-  const [downloaded, setDownloaded] = useState(false);
+  const [handoff, setHandoff] = useState<Handoff>();
   const [drag, setDrag] = useState(false);
   const [live, setLive] = useState(false);
   const [whole, setWhole] = useState(false);
   const [badge, setBadge] = useState(false);
+  const [verifiedNumbers, verifyNumbers] = useState(false);
+  useLayoutEffect(() => verifyNumbers(false), [card, busy]);
+  const uncertain = card && !card.reviewed ? textChecks(card) : [];
+  const checks = card && !card.reviewed ? phoneChecks(card) : [];
+  if (uncertain.length)
+    checks.push("Compare with photo · " + uncertain.join(", "));
+  const splitReview = !!card?.source?.box.suggestedSplit && !card.reviewed;
+  if (splitReview)
+    checks.push(
+      "Possible overlap. Check that every field belongs to this person, or adjust the original crop.",
+    );
+  const blocked =
+    !card ||
+    !!problems(card.fields).length ||
+    (checks.length > 0 && !verifiedNumbers);
   const count = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (busy || card) setDownloaded(false);
+  // Move focus before paint so the counter cannot interrupt an early edit.
+  useLayoutEffect(() => {
+    if (busy || card) setHandoff(undefined);
     if (!busy && card) {
       count.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
@@ -231,8 +254,18 @@ export function Collect({
     window.scrollTo(0, 0);
   }
   const i = cards.indexOf(card!);
-  const selected = cards.filter((c) => c.selected && c.reviewed);
+  const selected = useMemo(
+    () => cards.filter((c) => c.selected && c.reviewed),
+    [cards],
+  );
+  const directCards = useMemo(
+    () => (card ? [{ ...card, reviewed: true, selected: true }] : []),
+    [card],
+  );
   const direct = !mine && cards.length === 1;
+  const photoCount = card?.source
+    ? cards.filter((c) => c.source?.photo === card.source?.photo).length
+    : 0;
   const same =
     card &&
     cards.some((c) => c.id !== card.id && duplicate(c.fields, card.fields));
@@ -242,8 +275,8 @@ export function Collect({
     );
     select(pending?.id || "");
   }
-  function accept(c: Candidate) {
-    const checked = { ...c, reviewed: true, selected: true };
+  function accept(c: Candidate, selected = true) {
+    const checked = { ...c, reviewed: true, selected };
     if (confirm) return confirm(checked);
     s.update(checked);
     next();
@@ -270,6 +303,11 @@ export function Collect({
   const canLive =
     window.isSecureContext &&
     typeof navigator.mediaDevices?.getUserMedia === "function";
+  function scanNext() {
+    setNotice("");
+    if (canLive) setLive(true);
+    else camera.current?.click();
+  }
   const buttons = (
     <div className="capture-controls">
       <div className="mode-selector" role="radiogroup" aria-label="Card type">
@@ -388,6 +426,24 @@ export function Collect({
           {e}
         </p>
       ))}
+      {s.retries.map((r, i) => (
+        <div className="warn" role="alert" key={i}>
+          <p>
+            {r.label} · {r.message}
+          </p>
+          <button disabled={!!busy} onClick={() => void s.retryPhoto(r)}>
+            Retry photo
+          </button>
+          <button disabled={!!busy} onClick={() => s.dismiss(r)}>
+            Dismiss
+          </button>
+        </div>
+      ))}
+      {!busy &&
+        !cards.length &&
+        !!(s.retries.length || s.failed || s.errors.length) && (
+          <button onClick={s.clear}>Clear failed photos and reports</button>
+        )}
       {s.failed && !busy && <Diagnostics measurement={s.failed} />}
       {busy ? (
         <div role="status" className="panel loading">
@@ -395,6 +451,7 @@ export function Collect({
           <h2>Reading card details…</h2>
           <progress />
           <p>{busy}</p>
+          {s.canSkip && <button onClick={s.skipPhoto}>Skip this photo</button>}
           <button onClick={s.cancel}>Cancel</button>
         </div>
       ) : !cards.length ? (
@@ -438,7 +495,7 @@ export function Collect({
           <div
             className={"row spread review-nav" + (direct ? " single-nav" : "")}
           >
-            {direct && <h1>Review contact</h1>}
+            {direct && <h1>Review</h1>}
             <button
               aria-label="Previous card"
               disabled={!i}
@@ -456,6 +513,21 @@ export function Collect({
             >
               <ChevronRight />
             </button>
+            {!mine &&
+              cards.length < 24 &&
+              cards.every((c) => c.id === card.id || c.reviewed) && (
+                <button
+                  className="scan-next"
+                  disabled={blocked}
+                  onClick={() => {
+                    accept(card);
+                    scanNext();
+                  }}
+                >
+                  <ScanLine />
+                  Keep & scan next
+                </button>
+              )}
             <button onClick={() => select("")}>All cards</button>
           </div>
           <div className="review">
@@ -465,10 +537,7 @@ export function Collect({
               card.source && (
                 <Source
                   source={card.source}
-                  count={
-                    cards.filter((c) => c.source?.photo === card.source?.photo)
-                      .length
-                  }
+                  count={photoCount}
                   retry={(boxes, turn, add) => {
                     if (
                       !add &&
@@ -497,6 +566,13 @@ export function Collect({
               )
             )}
             <div className="review-body">
+              {!card.sides && photoCount >= 5 && (
+                <p className="warn">
+                  {photoCount} crops from this photo. Check the original for
+                  missing or joined cards. If edges overlap, separate the cards
+                  and take smaller batches.
+                </p>
+              )}
               {same && (
                 <p className="warn">
                   Possible duplicate. Compare before including both.
@@ -517,10 +593,30 @@ export function Collect({
                     card, then tap Read crop.
                   </p>
                 )}
+              {card.glare && (
+                <p className="warn">
+                  Possible glare. Check for missing digits around the bright
+                  spot. Tilt the card away from the light and retake if needed.
+                </p>
+              )}
               {card.softFocus && (
                 <p className="warn">
                   Text looks blurred. Check the digits and labels. Retake the
                   photo closer in good light and tap the text to focus.
+                </p>
+              )}
+              {card.source?.box.w === 1 &&
+                card.source.box.h === 1 &&
+                !card.sides && (
+                  <p className="hint">
+                    Reading the full photo. Check for missed cards in Original
+                    &amp; crop, or try fewer cards at once.
+                  </p>
+                )}
+              {card.source && !card.fields.name && (
+                <p className="hint">
+                  The reader works best with English. Compare the original and
+                  enter missing text in the language printed on the card.
                 </p>
               )}
               <UnassignedNumbers card={card} update={s.update} />
@@ -536,10 +632,40 @@ export function Collect({
                   {card.employeeNumber !== undefined
                     ? "Check the name, title and employee number."
                     : !card.fields.email && !card.fields.phones.length
-                      ? "No clear contact details. Move closer or crop out the background."
+                      ? "No clear contact details. Move closer, avoid glare or crop out the background."
                       : "Check the digits, phone types and spelling."}
                 </p>
               )}
+              {!card.sides &&
+                (card.softFocus ||
+                  card.glare ||
+                  !card.raw.trim() ||
+                  (card.confidence ?? 100) < 55 ||
+                  (!card.fields.phones.length &&
+                    !card.fields.email &&
+                    !card.employeeNumber)) && (
+                  <div className="retake">
+                    <input
+                      hidden
+                      type="file"
+                      ref={retake}
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) void s.retake(file, card);
+                      }}
+                    />
+                    <button onClick={() => retake.current?.click()}>
+                      <Camera /> Retake photo
+                    </button>
+                    <small>
+                      Frame one card. A readable retake replaces this card and
+                      its edits.
+                    </small>
+                  </div>
+                )}
               <div className="review-actions">
                 {card.raw && (
                   <PhotoText key={card.id} card={card} update={s.update} />
@@ -547,6 +673,7 @@ export function Collect({
                 {!card.sides && <SidePicker scan={s.scanBack} />}
               </div>
               <Editor
+                key={card.id}
                 compact
                 readings={card.readings}
                 fields={card.fields}
@@ -569,11 +696,37 @@ export function Collect({
                   s.update({
                     ...card,
                     fields,
+                    editedFields: [
+                      ...new Set([
+                        ...(card.editedFields ?? []),
+                        ...textFields.filter(
+                          (key) => card.fields[key] !== fields[key],
+                        ),
+                      ]),
+                    ],
                     selected: false,
                     reviewed: false,
                   })
                 }
               />
+              {checks.length > 0 && (
+                <section id="number-checks" tabIndex={-1} className="warn">
+                  {checks.map((check) => (
+                    <p key={check}>{check}</p>
+                  ))}
+                  <label className="row">
+                    <input
+                      type="checkbox"
+                      checked={verifiedNumbers}
+                      onChange={(e) => verifyNumbers(e.target.checked)}
+                    />
+                    {uncertain.length || splitReview
+                      ? "I checked all flagged fields against the photo"
+                      : "I checked the flagged numbers and types"}
+                  </label>
+                  <small>Correct or remove anything you can’t verify.</small>
+                </section>
+              )}
               {card.measurement && card.sides && (
                 <p className="hint">Diagnostics cover the front photo only.</p>
               )}
@@ -583,7 +736,79 @@ export function Collect({
                   measurement={card.measurement}
                 />
               )}
-              {!card.raw && <p>No readable text</p>}
+              <details className="extra">
+                <summary>Review field sources</summary>
+                <p>
+                  Photo values are suggestions. Confirm the card only after
+                  checking them.
+                </p>
+                {textFields.map((key) => (
+                  <p key={key}>
+                    {key} ·{" "}
+                    {!card.fields[key]
+                      ? "Missing"
+                      : card.editedFields?.includes(key)
+                        ? "Edited"
+                        : card.fields[key] === card.original[key]
+                          ? "From scan"
+                          : card.fields[key] === card.sides?.back.original[key]
+                            ? "From back"
+                            : "Edited"}
+                  </p>
+                ))}
+                {card.fields.phones.map((phone, i) => (
+                  <p key={i}>
+                    Phone {i + 1} ·{" "}
+                    {!phone.value
+                      ? "Missing"
+                      : [card.original, card.sides?.back.original].some((f) =>
+                            f?.phones.some(
+                              (p) =>
+                                p.value === phone.value &&
+                                p.ext === phone.ext &&
+                                p.label === phone.label,
+                            ),
+                          )
+                        ? "From scan"
+                        : "Edited"}
+                  </p>
+                ))}
+                {card.employeeNumber !== undefined && (
+                  <p>
+                    Employee number ·{" "}
+                    {!card.employeeNumber
+                      ? "Missing"
+                      : card.employeeNumber === card.initialEmployeeNumber
+                        ? "From scan"
+                        : "Edited"}{" "}
+                    · Private
+                  </p>
+                )}
+                {card.fields.details?.map((d, i) => (
+                  <p key={"detail" + i}>
+                    {d.label || "Extra field"} ·{" "}
+                    {!d.value
+                      ? "Missing"
+                      : [card.original, card.sides?.back.original].some((f) =>
+                            f?.details?.some(
+                              (original) =>
+                                original.label === d.label &&
+                                original.value === d.value,
+                            ),
+                          )
+                        ? "From scan"
+                        : "Edited"}{" "}
+                    · {d.include ? "Included" : "Omitted"}
+                  </p>
+                ))}
+                <p>{card.reviewed ? "Confirmed" : "Awaiting review"}</p>
+              </details>
+              {!card.raw.trim() && (
+                <p className="warn">
+                  No readable text. No card could be verified. Try one card at a
+                  time, tilt it away from glare or enter the details manually.
+                </p>
+              )}
               <button
                 className="danger"
                 onClick={() => {
@@ -609,39 +834,61 @@ export function Collect({
             <button
               className={direct ? "" : "primary"}
               title={direct ? "Keep for a batch or share back" : undefined}
-              disabled={!!problems(card.fields).length}
+              disabled={blocked}
               onClick={() => accept(card)}
             >
               {!direct && <Check />}
               Confirm card
             </button>
             {direct && (
-              <button
-                className="primary"
-                disabled={!!problems(card.fields).length}
-                onClick={() => {
-                  download([{ ...card, reviewed: true, selected: true }]);
-                  setDownloaded(true);
-                  accept(card);
+              <ContactAction
+                cards={directCards}
+                disabled={blocked}
+                finish={(via) => {
+                  setHandoff(via);
+                  accept(card, via !== "saved");
                 }}
+              />
+            )}
+            {checks.length > 0 && !verifiedNumbers && (
+              <button
+                className="contact-help check-link"
+                onClick={() =>
+                  document.getElementById("number-checks")?.focus()
+                }
               >
-                <Download />
-                Download contacts
+                {uncertain.length || splitReview
+                  ? "Review flagged fields to continue"
+                  : "Review flagged numbers to continue"}
               </button>
             )}
           </div>
         </div>
       ) : (
         <>
-          {downloaded && (
+          {handoff && (
             <div role="status" className="import-notice">
-              <CircleCheck />
+              <UserRoundPlus />
               <div>
-                <strong>Contact file ready</strong>
-                <p>
-                  Open the downloaded file and choose Add to Contacts to finish
-                  saving.
-                </p>
+                {handoff === "saved" ? (
+                  <strong>Saved to Contacts</strong>
+                ) : handoff === "sheet" ? (
+                  <>
+                    <strong>Finish in Contacts</strong>
+                    <p>
+                      If Contacts wasn't listed, download the file and open it
+                      on your phone.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <strong>Contact file ready</strong>
+                    <p>
+                      Open the downloaded file <b>contacts.vcf</b> and tap
+                      Import or Add to Contacts.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -651,28 +898,46 @@ export function Collect({
           </h2>
           {cards.map((c, j) => (
             <div className="row entry" key={c.id}>
-              <input
-                type="checkbox"
-                aria-label={"Include card " + (j + 1)}
-                disabled={!c.reviewed}
-                checked={c.selected}
-                onChange={() => {
-                  setDownloaded(false);
-                  s.update({ ...c, selected: !c.selected });
-                }}
-              />
+              <label className="select-card">
+                <input
+                  type="checkbox"
+                  aria-label={"Include card " + (j + 1)}
+                  disabled={!c.reviewed}
+                  checked={c.selected}
+                  onChange={() => {
+                    setHandoff(undefined);
+                    s.update({ ...c, selected: !c.selected });
+                  }}
+                />
+              </label>
               <button onClick={() => select(c.id)}>
                 {c.fields.name || "Card " + (j + 1)} ·{" "}
                 {c.reviewed ? "Edit" : "Review"}
               </button>
+              {j > 0 && (
+                <button
+                  aria-label={"Move card " + (j + 1) + " up"}
+                  onClick={() => {
+                    const order = cards.slice();
+                    order.splice(j, 1);
+                    order.splice(j - 1, 0, c);
+                    s.setCards(order);
+                    setHandoff(undefined);
+                  }}
+                >
+                  ↑
+                </button>
+              )}
               {c.reviewed && (
                 <>
-                  <button
-                    aria-label={"Download card " + (j + 1)}
-                    onClick={() => download([{ ...c, selected: true }])}
-                  >
-                    <Download />
-                  </button>
+                  {!installedApp && (
+                    <button
+                      aria-label={"Download card " + (j + 1)}
+                      onClick={() => download([{ ...c, selected: true }])}
+                    >
+                      <Download />
+                    </button>
+                  )}
                   {reply && (
                     <button onClick={() => reply(c)}>Share back</button>
                   )}
@@ -682,33 +947,35 @@ export function Collect({
           ))}
           {!mine && (
             <>
-              {!downloaded && (
-                <p>Open the downloaded file in Contacts to finish saving.</p>
-              )}
               <div className="sticky row">
-                {downloaded && (
+                {cards.length < 24 && (
                   <button
-                    className="primary"
-                    onClick={() =>
-                      canLive ? setLive(true) : camera.current?.click()
+                    className={
+                      handoff && !(installedApp && selected.length)
+                        ? "primary"
+                        : "outline"
                     }
+                    onClick={scanNext}
                   >
                     <ScanLine />
                     Scan another
                   </button>
                 )}
-                <button
-                  className={downloaded ? "outline" : "primary"}
-                  disabled={!selected.length}
-                  onClick={() => {
-                    download(selected);
-                    setDownloaded(true);
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  <Download />
-                  Download contacts
-                </button>
+                {(!installedApp || selected.length > 0) && (
+                  <ContactAction
+                    key={selected.map((c) => c.id).join(",")}
+                    cards={selected}
+                    disabled={!selected.length}
+                    retry={!!handoff}
+                    start={() => setHandoff(undefined)}
+                    finish={(via) => {
+                      if (via === "saved")
+                        s.update({ ...selected[0], selected: false });
+                      setHandoff(via);
+                      window.scrollTo(0, 0);
+                    }}
+                  />
+                )}
               </div>
             </>
           )}
@@ -719,11 +986,18 @@ export function Collect({
             </summary>
             {buttons}
           </details>
+          <p id="clear-scope" className="hint">
+            Clearing removes this batch, retries and its drafts from Taaruf. My
+            card, saved contacts, downloads and shared copies stay separate.
+            {s.diagnose &&
+              " Reports already sent stay on the laptop for up to one hour."}
+          </p>
           <button
+            aria-describedby="clear-scope"
             className="danger"
             onClick={() => {
               s.clear();
-              setDownloaded(false);
+              setHandoff(undefined);
             }}
           >
             Clear cards

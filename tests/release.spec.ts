@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { pickerPath } from "./picker";
+import { copyFileSync, utimesSync, readFileSync } from "node:fs";
 test("camera recovery, memory limits, keyboard, unsafe text and sender OCR", async ({
   page,
   browserName,
@@ -41,7 +43,7 @@ test("camera recovery, memory limits, keyboard, unsafe text and sender OCR", asy
   await page.getByRole("button", { name: "My card", exact: true }).click();
   await page
     .locator("input[multiple]")
-    .setInputFiles("tests/images/single.png");
+    .setInputFiles(pickerPath("tests/images/single.png", browserName));
   await page.getByText("Confirm card", { exact: true }).click();
   expect(requests).toContain("/ocr/PP-OCRv6_tiny_det.tar");
   expect(requests).toContain("/ocr/PP-OCRv6_tiny_rec.tar");
@@ -63,7 +65,9 @@ test("camera recovery, memory limits, keyboard, unsafe text and sender OCR", asy
     .toBe(0);
   expect(logs.join(" ")).not.toMatch(/Amber|Birch|example.org/);
   await page.getByRole("button", { name: "Collect cards" }).click();
-  await page.locator("input[multiple]").setInputFiles("tests/images/blank.png");
+  await page
+    .locator("input[multiple]")
+    .setInputFiles(pickerPath("tests/images/blank.png", browserName));
   await expect(page.getByText("Confirm card")).toBeDisabled();
   await expect(page.getByText(/No clear contact/)).toBeVisible();
   await page.getByText("Remove card").click();
@@ -73,4 +77,41 @@ test("camera recovery, memory limits, keyboard, unsafe text and sender OCR", asy
   await expect
     .poll(() => page.evaluate(() => Reflect.get(window, "live").size))
     .toBe(0);
+});
+
+test("archived path and memory uploads yield the same header and decoded dimensions", async ({
+  page,
+  browserName,
+}, info) => {
+  const original = "tests/images/single.png";
+  const archived = info.outputPath("archived.png");
+  copyFileSync(original, archived);
+  utimesSync(archived, 1700000000, 1700000000);
+  const path = pickerPath(archived, browserName);
+  const bytes = readFileSync(original);
+  expect(readFileSync(path).equals(bytes)).toBe(true);
+  await page.setContent('<input type="file" multiple>');
+  const picker = page.locator("input");
+  for (const source of [
+    path,
+    { name: "archived.png", mimeType: "image/png", buffer: bytes },
+  ]) {
+    await picker.setInputFiles(source);
+    const result = await picker.evaluate(async (element: HTMLInputElement) => {
+      const file = element.files![0];
+      element.value = "";
+      const header = await file.slice(0, 524288).arrayBuffer();
+      const bitmap = await createImageBitmap(file, {
+        imageOrientation: "from-image",
+      });
+      const size = [header.byteLength, bitmap.width, bitmap.height];
+      bitmap.close();
+      return size;
+    });
+    expect(result).toEqual([
+      bytes.byteLength,
+      bytes.readUInt32BE(16),
+      bytes.readUInt32BE(20),
+    ]);
+  }
 });

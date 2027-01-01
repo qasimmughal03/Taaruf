@@ -6,6 +6,7 @@ import {
   type Source,
 } from "@taaruf/shared/domain";
 import type { Measurement } from "@taaruf/shared/diagnostics";
+import { cropQuality } from "./photos";
 import { readLayout } from "./layout";
 export function contactScore(card: Candidate) {
   const f = card.fields;
@@ -29,6 +30,7 @@ export function contactScore(card: Candidate) {
 export function scannerEngine(
   signal: AbortSignal,
   status: (message: string) => void,
+  compressedLanguage = true,
 ) {
   let primary:
     Awaited<ReturnType<typeof import("./paddle").paddle>> | undefined;
@@ -70,7 +72,10 @@ export function scannerEngine(
         await close();
         signal.throwIfAborted();
         status("Loading the backup reader…");
-        backup = await reader((n) => status(Math.round(100 * n) + "%"));
+        backup = await reader(
+          (n) => status(Math.round(100 * n) + "%"),
+          compressedLanguage,
+        );
         if (signal.aborted) await close();
         signal.throwIfAborted();
       }
@@ -79,7 +84,10 @@ export function scannerEngine(
   };
 }
 
-export async function reader(progress: (n: number) => void) {
+export async function reader(
+  progress: (n: number) => void,
+  compressedLanguage = true,
+) {
   const base = new URL("ocr/", document.baseURI).href;
   let fail!: () => void;
   const failed = new Promise<never>((_, reject) => {
@@ -91,6 +99,7 @@ export async function reader(progress: (n: number) => void) {
       workerPath: base + "worker.min.js",
       corePath: base.slice(0, -1),
       langPath: base.slice(0, -1),
+      gzip: compressedLanguage,
       workerBlobURL: false,
       cacheMethod: "none",
       errorHandler: fail,
@@ -125,6 +134,8 @@ export async function reader(progress: (n: number) => void) {
       const result = candidate(layout.fields, source, data.text);
       result.readings = layout.readings;
       result.engine = "Tesseract";
+      // A failed quality hint must never discard a successful backup reading.
+      Object.assign(result, await cropQuality(source.crop).catch(() => ({})));
       result.employeeNumber = result.initialEmployeeNumber =
         layout.employeeNumber;
       result.confidence = Math.max(

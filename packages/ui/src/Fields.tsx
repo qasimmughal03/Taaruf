@@ -27,6 +27,7 @@ export function Editor({
   onChange: (f: Fields) => void;
   mine?: boolean;
 }) {
+  const [showServices] = useState(() => mine || !!f.services);
   const [extensions, setExtensions] = useState<number[]>([]);
   const [collapseExtra] = useState(() => compact && !f.address && !f.website);
   const change = (patch: Partial<Fields>) => onChange({ ...f, ...patch });
@@ -45,9 +46,9 @@ export function Editor({
     return score < threshold ? (
       <span
         className="check-read"
-        title="OCR line confidence. Compare with the photo."
+        title={"OCR score " + score + "/100. Compare with the photo."}
       >
-        Check · {score}%
+        Check photo
       </span>
     ) : null;
   }
@@ -215,12 +216,15 @@ export function Editor({
           {field("address", "Address")}
         </>
       )}
-      {mine && field("services", "Services")}
+      {!compact && mine && field("services", "Services")}
     </>
   );
   return (
     <div className={compact ? "editor compact" : "editor"}>
       {main}
+      {compact &&
+        (showServices || !!f.services) &&
+        field("services", mine ? "Services" : "Services · saved in Notes")}
       {badge && (
         <Details
           entries={f.details ?? []}

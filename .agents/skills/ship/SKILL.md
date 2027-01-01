@@ -1,0 +1,18 @@
+---
+name: ship
+description: Implement and verify a scoped Taaruf card-scanning, contact export or introduction change, investigate a bug, review a diff, or resume interrupted work. Use for short feature and regression requests in this repository. Preserve review-only, audit-only and design-only scope.
+---
+
+Start in the Taaruf repository root. Read the applicable AGENTS.md and the relevant [engineering map row](../../../docs/task.md#choose-the-smallest-useful-check). Inspect `git status --short`, both unstaged and staged diffs and `node card-workflow/run.mjs status`. Preserve unrelated work, including untracked files.
+
+**Choose the requested mode first.** For explanation, answer the question. For planning or design, give the plan or design and stop. For review only, give prioritized findings with file, evidence, impact and missing checks without editing. For an audit, write only the requested evidence. For a resume, compare the current diff with the existing issue or note and rerun its last relevant check before trusting it.
+
+1. State a user-visible outcome and a behavior to preserve. Infer routine details from the code. Ask only about a genuine blocker. Trace from the actual UI to the artifact, storage change or intercepted interaction.
+2. Establish a baseline using a fictional fixture. For a bug, reproduce the failure in a test where feasible. Separate old failures from regressions. Keep frozen images and answers intact.
+3. Make the smallest coherent change. For one bug use a focused loop. If work branches, order only affected pieces by their actual dependencies, such as reviewed selection → vCard mapping → parsed file and browser assertions → diff review. Use the existing graph for execution. Prefer one writer. Serialize checks sharing port 4198, a Vite build, test results or output files. Do not launch model sessions.
+4. Run the relevant command in the map. A short end-to-end check on a current build is `npm run test:browser -- ship.spec.ts --project=chromium`. Build with `npm run build` after app changes. Inspect the actual interaction at phone width. Parse downloaded contacts independently. Compare corrected fields, source identity, count and excluded records. For replies block outbound navigation and inspect the exact recipient and encoded content. Never send a test message.
+5. Fix causes and repeat affected checks. Change the diagnostic approach when identical failures recur. Keep assertions strong and call out skipped or empty suites. For shared logic, dependencies, storage, privacy, broad changes or release readiness run `npm run verify`. Include `npm run test:workspaces` for command or workspace changes. State limits of any safe substitute. Browser emulation cannot prove camera access, native import or actual delivery.
+6. Review the final diff against the request. Check for lost edits, stale async results, wrong-person data, unapproved fields, new network calls and accidental generated files. Rerun affected checks. Update the map only when ownership, boundaries or commands change.
+7. Report outcomes, executed commands, failures, risks and any physical checks still needed. Shipping here means local implementation and verification. Commits, pushes, deployments and external communication need separate authorization.
+
+If interrupted, use the existing issue or task note. Only when useful and no record exists, keep a short `docs/work/<task>.md` with the goal, state, failing evidence, files, next command and remaining decisions. Retire only your own obsolete note on completion. For recurring defects improve a test or command before expanding permanent instructions.
